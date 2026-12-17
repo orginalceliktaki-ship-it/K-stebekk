@@ -1,0 +1,2192 @@
+name: Köstebek Kim APK
+
+# Bu depoda başka dosya yok: Android projesi aşağıdaki adımlarda cat <<'EOF' ile sıfırdan üretilir.
+# Çalıştırma: Actions sekmesi > "Köstebek Kim APK" > Run workflow (veya main'e push).
+# Sonuç: çalışma özetindeki "Artifacts" bölümünde kostebek-kim-debug-apk (app-debug.apk).
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: JDK 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Gradle yapılandırma dosyalarını oluştur
+        run: |
+          set -euo pipefail
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "KostebekKim"
+          include(":app")
+          EOF
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          org.gradle.daemon=false
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          EOF
+          mkdir -p app
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.kostebek.game"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.kostebek.game"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  debug {
+                      isMinifyEnabled = false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+
+              packaging {
+                  resources {
+                      excludes += "/META-INF/{AL2.0,LGPL2.1}"
+                  }
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("org.nanohttpd:nanohttpd:2.3.1")
+              implementation("org.nanohttpd:nanohttpd-websocket:2.3.1")
+          }
+          EOF
+      - name: Manifest ve Android kaynaklarını oluştur
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+              <application
+                  android:allowBackup="false"
+                  android:icon="@drawable/ic_launcher"
+                  android:label="@string/app_name"
+                  android:usesCleartextTraffic="true"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTask"
+                      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".GameService"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="local_game_server" />
+                  </service>
+
+              </application>
+          </manifest>
+          EOF
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/strings.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">Köstebek Kim</string>
+          </resources>
+          EOF
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/ic_launcher.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#FF15100C"
+                  android:pathData="M0,0h108v108h-108z" />
+              <path
+                  android:fillColor="#FF3A2B1D"
+                  android:pathData="M14,84a40,40 0 0,1 80,0z" />
+              <path
+                  android:fillColor="#FF070504"
+                  android:pathData="M38,84a16,9 0 0,1 32,0z" />
+              <path
+                  android:fillColor="#FFF2A7B3"
+                  android:pathData="M48,70a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+              <path
+                  android:fillColor="#FFF1E7D6"
+                  android:pathData="M42,60a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z M60,60a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
+          </vector>
+          EOF
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/ic_mole.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFFFFFFF"
+                  android:fillType="evenOdd"
+                  android:pathData="M12,3a9,9 0 1,0 0,18a9,9 0 1,0 0,-18z M8.5,10a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0z M12.5,10a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0z M9.5,14.5h5v1.6h-5z" />
+          </vector>
+          EOF
+      - name: Kotlin kaynaklarını oluştur (sunucu, servis, ana ekran)
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/java/com/kostebek/game
+          cat > app/src/main/java/com/kostebek/game/GameServer.kt <<'EOF'
+          package com.kostebek.game
+
+          import android.content.Context
+          import fi.iki.elonen.NanoHTTPD
+          import fi.iki.elonen.NanoWSD
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.io.ByteArrayInputStream
+          import java.io.IOException
+          import java.util.Locale
+          import java.util.concurrent.Executors
+          import java.util.concurrent.ScheduledFuture
+          import java.util.concurrent.TimeUnit
+          import kotlin.math.max
+          import kotlin.random.Random
+
+          /**
+           * Köstebek Kim sunucusu.
+           * - HTTP: GET / -> assets/index.html
+           * - WebSocket: /ws -> JSON mesajlari (tum oyun durumu sunucuda tutulur)
+           * - Kurucu = 127.0.0.1 uzerinden baglanan istemci (uygulamadaki WebView)
+           */
+          class GameServer(private val ctx: Context, port: Int) : NanoWSD(port) {
+
+              private class Cat(val name: String, val icon: String, val words: List<String>)
+
+              private class Player(var name: String, val key: String) {
+                  var token: String = ""
+                  var conn: Conn? = null
+                  var score: Int = 0
+                  var inRound: Boolean = false
+              }
+
+              private class Guess(val key: String, val text: String, val auto: Boolean) {
+                  var status: String = "pending"
+              }
+
+              private val lock = Any()
+              private val cats = ArrayList<Cat>()
+              private val players = LinkedHashMap<String, Player>()
+              private val used = HashSet<String>()
+              private val moles = LinkedHashSet<String>()
+              private val votes = HashMap<String, List<String>>()
+              private val guesses = ArrayList<Guess>()
+              private val points = HashMap<String, Int>()
+              private val sender = Executors.newFixedThreadPool(4)
+              private val scheduler = Executors.newSingleThreadScheduledExecutor()
+
+              private var phase = "lobby"
+              private var selected: List<String> = emptyList()
+              private var moleCount = 1
+              private var voteSeconds = 90
+              private var roundNo = 0
+              private var voteNo = 0
+              private var seq = 0L
+              private var hostKey: String? = null
+              private var roundCat = ""
+              private var roundIcon = ""
+              private var roundWord = ""
+              private var starterKey = ""
+              private var tieKeys: List<String> = emptyList()
+              private var tallies: List<Pair<String, Int>> = emptyList()
+              private var accused: List<String> = emptyList()
+              private var resOutcome = ""
+              private var resReason = ""
+              private var timerFuture: ScheduledFuture<*>? = null
+              private var timerToken = 0
+              private var timerEndsAt = 0L
+              private var indexCache: ByteArray? = null
+
+              init {
+                  loadWords()
+              }
+
+              // ------------------------------------------------------------------ kelimeler
+
+              private fun loadWords() {
+                  val txt = ctx.assets.open("words.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                  val arr = JSONObject(txt).getJSONArray("categories")
+                  for (i in 0 until arr.length()) {
+                      val o = arr.getJSONObject(i)
+                      val wa = o.getJSONArray("words")
+                      val ws = ArrayList<String>()
+                      for (j in 0 until wa.length()) ws.add(wa.getString(j))
+                      cats.add(Cat(o.getString("name"), o.optString("icon", "?"), ws))
+                  }
+              }
+
+              private fun pickWord(): Pair<Cat, String> {
+                  var sel: List<Cat> = if (selected.isEmpty()) cats else cats.filter { selected.contains(it.name) }
+                  if (sel.isEmpty()) sel = cats
+                  val pool = ArrayList<Pair<Cat, String>>()
+                  for (c in sel) for (w in c.words) if (!used.contains(c.name + "|" + w)) pool.add(Pair(c, w))
+                  if (pool.isEmpty()) {
+                      for (c in sel) for (w in c.words) used.remove(c.name + "|" + w)
+                      for (c in sel) for (w in c.words) pool.add(Pair(c, w))
+                  }
+                  val pick = pool[Random.nextInt(pool.size)]
+                  used.add(pick.first.name + "|" + pick.second)
+                  return pick
+              }
+
+              // ------------------------------------------------------------------ yardimcilar
+
+              private fun keyOf(name: String): String = name.trim().lowercase(Locale("tr", "TR"))
+
+              private fun fold(s: String): String {
+                  val sb = StringBuilder()
+                  for (c0 in s.lowercase(Locale("tr", "TR"))) {
+                      val c = when (c0) {
+                          'ı' -> 'i'
+                          'ş' -> 's'
+                          'ğ' -> 'g'
+                          'ç' -> 'c'
+                          'ö' -> 'o'
+                          'ü' -> 'u'
+                          'â' -> 'a'
+                          'î' -> 'i'
+                          'û' -> 'u'
+                          else -> c0
+                      }
+                      if (c.isLetterOrDigit()) sb.append(c)
+                  }
+                  return sb.toString()
+              }
+
+              private fun dist(a: String, b: String): Int {
+                  val dp = IntArray(b.length + 1) { it }
+                  for (i in 1..a.length) {
+                      var prev = dp[0]
+                      dp[0] = i
+                      for (j in 1..b.length) {
+                          val tmp = dp[j]
+                          val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                          dp[j] = minOf(dp[j] + 1, dp[j - 1] + 1, prev + cost)
+                          prev = tmp
+                      }
+                  }
+                  return dp[b.length]
+              }
+
+              private fun matches(guess: String, word: String): Boolean {
+                  val g = fold(guess)
+                  val w = fold(word)
+                  if (g.isEmpty()) return false
+                  if (g == w) return true
+                  return w.length >= 6 && dist(g, w) <= 1
+              }
+
+              private fun jarr(list: List<String>): JSONArray {
+                  val a = JSONArray()
+                  for (s in list) a.put(s)
+                  return a
+              }
+
+              private fun nameOf(key: String): String = players[key]?.name ?: key
+
+              // ------------------------------------------------------------------ zamanlayici
+
+              private fun disarmTimer() {
+                  timerFuture?.cancel(false)
+                  timerFuture = null
+                  timerToken++
+                  timerEndsAt = 0L
+              }
+
+              private fun armTimer(seconds: Int, action: () -> Unit) {
+                  disarmTimer()
+                  if (seconds <= 0) return
+                  val tk = timerToken
+                  timerEndsAt = System.currentTimeMillis() + seconds * 1000L
+                  timerFuture = scheduler.schedule(Runnable {
+                      synchronized(lock) {
+                          try {
+                              if (timerToken == tk) action()
+                          } catch (e: Exception) {
+                          }
+                      }
+                  }, seconds.toLong(), TimeUnit.SECONDS)
+              }
+
+              // ------------------------------------------------------------------ HTTP
+
+              private fun indexHtml(): ByteArray {
+                  val cached = indexCache
+                  if (cached != null) return cached
+                  val b = ctx.assets.open("index.html").use { it.readBytes() }
+                  indexCache = b
+                  return b
+              }
+
+              override fun serveHttp(session: NanoHTTPD.IHTTPSession?): NanoHTTPD.Response {
+                  val uri = session?.uri ?: "/"
+                  if (uri == "/" || uri == "/index.html") {
+                      val bytes = indexHtml()
+                      val r = NanoHTTPD.newFixedLengthResponse(
+                          NanoHTTPD.Response.Status.OK,
+                          "text/html; charset=utf-8",
+                          ByteArrayInputStream(bytes),
+                          bytes.size.toLong()
+                      )
+                      r.addHeader("Cache-Control", "no-store")
+                      return r
+                  }
+                  if (uri == "/health") {
+                      return NanoHTTPD.newFixedLengthResponse("ok")
+                  }
+                  return NanoHTTPD.newFixedLengthResponse(
+                      NanoHTTPD.Response.Status.NOT_FOUND,
+                      "text/plain; charset=utf-8",
+                      "404"
+                  )
+              }
+
+              override fun openWebSocket(handshake: NanoHTTPD.IHTTPSession): NanoWSD.WebSocket {
+                  return Conn(handshake)
+              }
+
+              // ------------------------------------------------------------------ WebSocket baglantisi
+
+              private inner class Conn(val sess: NanoHTTPD.IHTTPSession) : NanoWSD.WebSocket(sess) {
+                  @Volatile
+                  var playerKey: String? = null
+                  val isLocal: Boolean = sess.headers["remote-addr"] == "127.0.0.1"
+
+                  fun sendText(text: String) {
+                      try {
+                          if (isOpen) send(text)
+                      } catch (e: Exception) {
+                          forceClose()
+                      }
+                  }
+
+                  fun forceClose() {
+                      try {
+                          sess.inputStream.close()
+                      } catch (e: Exception) {
+                      }
+                      try {
+                          close(NanoWSD.WebSocketFrame.CloseCode.NormalClosure, "bye", false)
+                      } catch (e: Exception) {
+                      }
+                  }
+
+                  override fun onOpen() {
+                  }
+
+                  override fun onClose(code: NanoWSD.WebSocketFrame.CloseCode?, reason: String?, initiatedByRemote: Boolean) {
+                      handleClose(this)
+                  }
+
+                  override fun onMessage(message: NanoWSD.WebSocketFrame?) {
+                      val txt = message?.textPayload ?: return
+                      handleText(this, txt)
+                  }
+
+                  override fun onPong(pong: NanoWSD.WebSocketFrame?) {
+                  }
+
+                  override fun onException(exception: IOException?) {
+                  }
+              }
+
+              private fun handleText(conn: Conn, text: String) {
+                  val msg = try {
+                      JSONObject(text)
+                  } catch (e: Exception) {
+                      return
+                  }
+                  val type = msg.optString("t", "")
+                  if (type == "ping") {
+                      conn.sendText("{\"t\":\"pong\"}")
+                      return
+                  }
+                  synchronized(lock) {
+                      try {
+                          handle(conn, type, msg)
+                      } catch (e: Exception) {
+                      }
+                  }
+              }
+
+              private fun handleClose(conn: Conn) {
+                  synchronized(lock) {
+                      val key = conn.playerKey ?: return
+                      val p = players[key] ?: return
+                      if (p.conn === conn) {
+                          p.conn = null
+                          broadcast()
+                      }
+                  }
+              }
+
+              // ------------------------------------------------------------------ mesaj isleme (lock altinda)
+
+              private fun fail(conn: Conn, text: String, ctxName: String = "") {
+                  val o = JSONObject()
+                  o.put("t", "err")
+                  o.put("ctx", ctxName)
+                  o.put("msg", text)
+                  conn.sendText(o.toString())
+              }
+
+              private fun handle(conn: Conn, type: String, msg: JSONObject) {
+                  if (type == "join") {
+                      doJoin(conn, msg)
+                      return
+                  }
+                  val key = conn.playerKey ?: return
+                  val me = players[key] ?: return
+                  if (me.conn !== conn) return
+                  val host = conn.isLocal
+                  when (type) {
+                      "settings" -> {
+                          if (host && phase == "lobby") applySettings(msg)
+                      }
+                      "start" -> {
+                          if (host && phase == "lobby") {
+                              val e = startRound()
+                              if (e != null) fail(conn, e)
+                          }
+                      }
+                      "newround" -> {
+                          if (host && phase == "result") {
+                              val e = startRound()
+                              if (e != null) fail(conn, e)
+                          }
+                      }
+                      "tolobby" -> {
+                          if (host) toLobby()
+                      }
+                      "startvote" -> {
+                          if (host && phase == "playing") startVoting()
+                      }
+                      "endvote" -> {
+                          if (host && phase == "voting") finishVoting()
+                      }
+                      "revote" -> {
+                          if (host && phase == "tie") startVoting()
+                      }
+                      "draw" -> {
+                          if (host && phase == "tie") finishRound("draw", "Oylama berabere bitti, kimseye puan verilmedi.")
+                      }
+                      "vote" -> {
+                          if (phase == "voting") doVote(conn, me, msg)
+                      }
+                      "guess" -> {
+                          if (phase == "guess") doGuess(conn, me, msg)
+                      }
+                      "confirm" -> {
+                          if (host && phase == "guess") doConfirm(msg)
+                      }
+                      "skipguess" -> {
+                          if (host && phase == "guess") finishRound("players", "Köstebek yakalandı ve tahmin hakkı kullanılmadı.")
+                      }
+                      "kick" -> {
+                          if (host && (phase == "lobby" || phase == "result")) doKick(msg.optString("name", ""))
+                      }
+                      "resetscores" -> {
+                          if (host && (phase == "lobby" || phase == "result")) {
+                              for (p in players.values) p.score = 0
+                              used.clear()
+                              points.clear()
+                              broadcast()
+                          }
+                      }
+                      "leave" -> {
+                          doLeave(conn, me)
+                      }
+                  }
+              }
+
+              private fun doJoin(conn: Conn, msg: JSONObject) {
+                  var name = msg.optString("name", "").trim().replace(Regex("\\s+"), " ")
+                  if (name.length > 16) name = name.substring(0, 16).trim()
+                  val token = msg.optString("token", "")
+                  if (name.isEmpty()) {
+                      fail(conn, "İsim boş olamaz.", "join")
+                      return
+                  }
+                  val key = keyOf(name)
+                  var p = players[key]
+                  if (p == null) {
+                      if (players.size >= 20) {
+                          fail(conn, "Oda dolu (en fazla 20 oyuncu).", "join")
+                          return
+                      }
+                      p = Player(name, key)
+                      players[key] = p
+                  } else {
+                      val old = p.conn
+                      if (old != null && old !== conn && p.token != token) {
+                          fail(conn, "Bu isim şu an başka biri tarafından kullanılıyor. Başka bir isim dene.", "join")
+                          return
+                      }
+                      if (old != null && old !== conn) {
+                          p.conn = null
+                          old.forceClose()
+                      }
+                  }
+                  val prevKey = conn.playerKey
+                  if (prevKey != null && prevKey != key) {
+                      val prev = players[prevKey]
+                      if (prev != null && prev.conn === conn) prev.conn = null
+                  }
+                  p.name = name
+                  p.token = token
+                  p.conn = conn
+                  conn.playerKey = key
+                  if (conn.isLocal) hostKey = key
+                  broadcast()
+              }
+
+              private fun doLeave(conn: Conn, me: Player) {
+                  if (phase == "lobby" || phase == "result" || !me.inRound) {
+                      players.remove(me.key)
+                  } else {
+                      me.conn = null
+                  }
+                  conn.playerKey = null
+                  broadcast()
+              }
+
+              private fun doKick(name: String) {
+                  val k = keyOf(name)
+                  val p = players[k] ?: return
+                  if (k == hostKey) return
+                  players.remove(k)
+                  val c = p.conn
+                  if (c != null) {
+                      c.sendText("{\"t\":\"kicked\"}")
+                      c.playerKey = null
+                  }
+                  broadcast()
+              }
+
+              private fun applySettings(msg: JSONObject) {
+                  val arr = msg.optJSONArray("categories")
+                  if (arr != null) {
+                      val sel = ArrayList<String>()
+                      for (i in 0 until arr.length()) {
+                          val n = arr.optString(i, "")
+                          if (cats.any { it.name == n } && !sel.contains(n)) sel.add(n)
+                      }
+                      selected = sel
+                  }
+                  val mc = msg.optInt("moleCount", moleCount)
+                  if (mc == 1 || mc == 2) moleCount = mc
+                  val vs = msg.optInt("voteSeconds", voteSeconds)
+                  if (vs in 0..900) voteSeconds = vs
+                  broadcast()
+              }
+
+              private fun toLobby() {
+                  disarmTimer()
+                  phase = "lobby"
+                  for (p in players.values) p.inRound = false
+                  moles.clear()
+                  votes.clear()
+                  guesses.clear()
+                  broadcast()
+              }
+
+              // ------------------------------------------------------------------ tur akisi
+
+              private fun startRound(): String? {
+                  val active = players.values.filter { it.conn != null }
+                  if (active.size < 3) return "En az 3 bağlı oyuncu gerekli (şu an ${active.size})."
+                  if (moleCount >= 2 && active.size < 5) return "2 köstebek için en az 5 bağlı oyuncu gerekli (şu an ${active.size})."
+                  disarmTimer()
+                  for (p in players.values) p.inRound = false
+                  for (p in active) p.inRound = true
+                  val order = active.shuffled()
+                  moles.clear()
+                  for (i in 0 until moleCount) moles.add(order[i].key)
+                  val picked = pickWord()
+                  roundCat = picked.first.name
+                  roundIcon = picked.first.icon
+                  roundWord = picked.second
+                  starterKey = active.random().key
+                  roundNo++
+                  votes.clear()
+                  guesses.clear()
+                  points.clear()
+                  tieKeys = emptyList()
+                  tallies = emptyList()
+                  accused = emptyList()
+                  phase = "playing"
+                  broadcast()
+                  return null
+              }
+
+              private fun startVoting() {
+                  phase = "voting"
+                  voteNo++
+                  votes.clear()
+                  tieKeys = emptyList()
+                  armTimer(voteSeconds) {
+                      if (phase == "voting") finishVoting()
+                  }
+                  broadcast()
+              }
+
+              private fun doVote(conn: Conn, me: Player, msg: JSONObject) {
+                  if (!me.inRound) return
+                  val arr = msg.optJSONArray("picks") ?: return
+                  val picks = ArrayList<String>()
+                  for (i in 0 until arr.length()) {
+                      val k = keyOf(arr.optString(i, ""))
+                      val target = players[k]
+                      if (target == null || !target.inRound || k == me.key || picks.contains(k)) {
+                          fail(conn, "Geçersiz seçim.")
+                          return
+                      }
+                      picks.add(k)
+                  }
+                  if (picks.size != moles.size) {
+                      fail(conn, "Tam olarak ${moles.size} kişi seçmelisin.")
+                      return
+                  }
+                  votes[me.key] = picks
+                  val voters = players.values.filter { it.inRound }
+                  if (voters.all { votes.containsKey(it.key) }) finishVoting() else broadcast()
+              }
+
+              private fun finishVoting() {
+                  disarmTimer()
+                  val voters = players.values.filter { it.inRound }
+                  val counts = HashMap<String, Int>()
+                  for (v in voters) counts[v.key] = 0
+                  for (picks in votes.values) {
+                      for (k in picks) {
+                          if (counts.containsKey(k)) counts[k] = (counts[k] ?: 0) + 1
+                      }
+                  }
+                  val sorted = voters.map { Pair(it.key, counts[it.key] ?: 0) }.sortedByDescending { it.second }
+                  tallies = sorted
+                  val k = moles.size
+                  if (sorted.size < k) {
+                      tieKeys = emptyList()
+                      phase = "tie"
+                      broadcast()
+                      return
+                  }
+                  val kth = sorted[k - 1].second
+                  val next = if (sorted.size > k) sorted[k].second else -1
+                  if (kth == 0 || kth == next) {
+                      tieKeys = if (kth == 0) emptyList() else sorted.filter { it.second == kth }.map { it.first }
+                      phase = "tie"
+                      broadcast()
+                      return
+                  }
+                  accused = sorted.take(k).map { it.first }
+                  val caught = accused.filter { moles.contains(it) }
+                  if (caught.size == moles.size) {
+                      guesses.clear()
+                      phase = "guess"
+                      armTimer(90) {
+                          if (phase == "guess") finishRound("players", "Tahmin süresi doldu, köstebek kelimeyi bilemedi.")
+                      }
+                      broadcast()
+                  } else {
+                      val text = if (k == 1) {
+                          "Oyuncular " + nameOf(accused[0]) + " adlı kişiyi seçti ama köstebek o değildi. Köstebek kaçtı!"
+                      } else if (caught.size == 1) {
+                          "Köstebeklerden biri yakalandı ama diğeri kaçtı!"
+                      } else {
+                          "Köstebekler yakalanamadı!"
+                      }
+                      finishRound("moles", text)
+                  }
+              }
+
+              private fun doGuess(conn: Conn, me: Player, msg: JSONObject) {
+                  if (!me.inRound || !moles.contains(me.key)) return
+                  if (guesses.any { it.key == me.key }) {
+                      fail(conn, "Zaten tahmin ettin.")
+                      return
+                  }
+                  val text = msg.optString("text", "").trim().take(40)
+                  if (text.isEmpty()) {
+                      fail(conn, "Tahmin boş olamaz.")
+                      return
+                  }
+                  val auto = matches(text, roundWord)
+                  val g = Guess(me.key, text, auto)
+                  guesses.add(g)
+                  if (hostIsMole()) resolveGuess(g, auto) else broadcast()
+              }
+
+              private fun hostIsMole(): Boolean {
+                  val hk = hostKey
+                  return hk != null && moles.contains(hk)
+              }
+
+              private fun doConfirm(msg: JSONObject) {
+                  val k = keyOf(msg.optString("name", ""))
+                  val ok = msg.optBoolean("ok", false)
+                  val g = guesses.firstOrNull { it.key == k && it.status == "pending" } ?: return
+                  resolveGuess(g, ok)
+              }
+
+              private fun resolveGuess(g: Guess, ok: Boolean) {
+                  g.status = if (ok) "ok" else "wrong"
+                  if (ok) {
+                      finishRound("moles", nameOf(g.key) + " gizli kelimeyi doğru tahmin etti! Köstebek yakalandı ama oyunu kazandı.")
+                      return
+                  }
+                  val allDone = moles.all { mk -> guesses.any { it.key == mk && it.status != "pending" } }
+                  if (allDone) {
+                      finishRound("players", "Köstebek yakalandı ve kelimeyi bilemedi.")
+                  } else {
+                      broadcast()
+                  }
+              }
+
+              private fun finishRound(outcome: String, why: String) {
+                  disarmTimer()
+                  points.clear()
+                  if (outcome == "players") {
+                      for (p in players.values) {
+                          if (p.inRound && !moles.contains(p.key)) {
+                              p.score += 1
+                              points[p.key] = 1
+                          }
+                      }
+                  } else if (outcome == "moles") {
+                      for (mk in moles) {
+                          val p = players[mk]
+                          if (p != null) {
+                              p.score += 2
+                              points[mk] = 2
+                          }
+                      }
+                  }
+                  resOutcome = outcome
+                  resReason = why
+                  phase = "result"
+                  broadcast()
+              }
+
+              // ------------------------------------------------------------------ durum yayini
+
+              private fun broadcast() {
+                  seq++
+                  for (p in players.values) {
+                      val c = p.conn ?: continue
+                      val payload = stateFor(p).toString()
+                      sender.execute { c.sendText(payload) }
+                  }
+              }
+
+              private fun stateFor(p: Player): JSONObject {
+                  val o = JSONObject()
+                  o.put("t", "state")
+                  o.put("seq", seq)
+                  o.put("phase", phase)
+                  val isHost = p.conn?.isLocal == true
+                  val playing = phase == "playing" || phase == "voting" || phase == "tie" || phase == "guess"
+                  val isMole = moles.contains(p.key)
+
+                  val you = JSONObject()
+                  you.put("name", p.name)
+                  you.put("host", isHost)
+                  you.put("inRound", p.inRound)
+                  if (p.inRound && (playing || phase == "result")) {
+                      you.put("role", if (isMole) "mole" else "normal")
+                      you.put("category", roundCat)
+                      if (!isMole || phase == "result") you.put("word", roundWord)
+                  }
+                  you.put("voted", votes.containsKey(p.key))
+                  val myPicks = JSONArray()
+                  val mine = votes[p.key]
+                  if (mine != null) for (k in mine) myPicks.put(nameOf(k))
+                  you.put("picks", myPicks)
+                  o.put("you", you)
+
+                  val pa = JSONArray()
+                  for (q in players.values) {
+                      val qo = JSONObject()
+                      qo.put("name", q.name)
+                      qo.put("connected", q.conn != null)
+                      qo.put("score", q.score)
+                      qo.put("inRound", q.inRound)
+                      qo.put("voted", phase == "voting" && votes.containsKey(q.key))
+                      qo.put("host", q.key == hostKey && q.conn != null)
+                      pa.put(qo)
+                  }
+                  o.put("players", pa)
+
+                  val so = JSONObject()
+                  so.put("categories", jarr(selected))
+                  so.put("moleCount", moleCount)
+                  so.put("voteSeconds", voteSeconds)
+                  o.put("settings", so)
+
+                  if (phase == "lobby") {
+                      val ca = JSONArray()
+                      for (c in cats) {
+                          val co = JSONObject()
+                          co.put("name", c.name)
+                          co.put("icon", c.icon)
+                          co.put("count", c.words.size)
+                          ca.put(co)
+                      }
+                      o.put("categories", ca)
+                  } else {
+                      val r = JSONObject()
+                      r.put("no", roundNo)
+                      r.put("category", roundCat)
+                      r.put("icon", roundIcon)
+                      r.put("starter", nameOf(starterKey))
+                      r.put("moleCount", moles.size)
+                      r.put("voteNo", voteNo)
+                      val voters = players.values.filter { it.inRound }
+                      r.put("total", voters.size)
+                      r.put("voted", voters.count { votes.containsKey(it.key) })
+                      r.put("endsIn", if (timerEndsAt > 0L) max(0L, timerEndsAt - System.currentTimeMillis()) else 0L)
+                      o.put("round", r)
+                  }
+
+                  if (phase == "tie") {
+                      val t = JSONObject()
+                      t.put("names", jarr(tieKeys.map { nameOf(it) }))
+                      o.put("tie", t)
+                  }
+
+                  if (phase == "guess") {
+                      val g = JSONObject()
+                      g.put("moles", jarr(moles.map { nameOf(it) }))
+                      g.put("hostMole", hostIsMole())
+                      val items = JSONArray()
+                      for (x in guesses) {
+                          val xo = JSONObject()
+                          xo.put("name", nameOf(x.key))
+                          xo.put("text", x.text)
+                          xo.put("status", x.status)
+                          if (isHost) xo.put("auto", x.auto)
+                          items.put(xo)
+                      }
+                      g.put("items", items)
+                      o.put("guess", g)
+                  }
+
+                  if (phase == "result") {
+                      val r = JSONObject()
+                      r.put("outcome", resOutcome)
+                      r.put("reason", resReason)
+                      r.put("moles", jarr(moles.map { nameOf(it) }))
+                      r.put("word", roundWord)
+                      r.put("category", roundCat)
+                      r.put("icon", roundIcon)
+                      r.put("accused", jarr(accused.map { nameOf(it) }))
+                      val va = JSONArray()
+                      for (t in tallies) {
+                          val vo = JSONObject()
+                          vo.put("name", nameOf(t.first))
+                          vo.put("count", t.second)
+                          va.put(vo)
+                      }
+                      r.put("votes", va)
+                      val pts = JSONArray()
+                      for ((k, v) in points) {
+                          val po = JSONObject()
+                          po.put("name", nameOf(k))
+                          po.put("pts", v)
+                          pts.put(po)
+                      }
+                      r.put("points", pts)
+                      o.put("result", r)
+                  }
+                  return o
+              }
+
+              // ------------------------------------------------------------------ kapatma
+
+              fun release() {
+                  synchronized(lock) {
+                      disarmTimer()
+                      for (p in players.values) {
+                          p.conn?.forceClose()
+                          p.conn = null
+                      }
+                  }
+                  scheduler.shutdownNow()
+                  sender.shutdownNow()
+              }
+          }
+          EOF
+          mkdir -p app/src/main/java/com/kostebek/game
+          cat > app/src/main/java/com/kostebek/game/GameService.kt <<'EOF'
+          package com.kostebek.game
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.net.wifi.WifiManager
+          import android.os.Build
+          import android.os.IBinder
+          import android.os.PowerManager
+          import androidx.core.app.NotificationCompat
+
+          class GameService : Service() {
+
+              companion object {
+                  const val ACTION_STOP = "com.kostebek.game.STOP"
+                  const val PORT = 8080
+                  private const val CHANNEL_ID = "kostebek_server"
+                  private const val NOTIF_ID = 1001
+
+                  @Volatile
+                  var running: Boolean = false
+
+                  @Volatile
+                  var lastError: String? = null
+              }
+
+              private var server: GameServer? = null
+              private var wakeLock: PowerManager.WakeLock? = null
+              private var wifiLock: WifiManager.WifiLock? = null
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  if (intent?.action == ACTION_STOP) {
+                      shutdownServer()
+                      stopSelf()
+                      return START_NOT_STICKY
+                  }
+                  enterForeground()
+                  acquireLocks()
+                  startServer()
+                  return START_STICKY
+              }
+
+              override fun onDestroy() {
+                  shutdownServer()
+                  super.onDestroy()
+              }
+
+              private fun enterForeground() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val nm = getSystemService(NotificationManager::class.java)
+                      nm.createNotificationChannel(
+                          NotificationChannel(CHANNEL_ID, "Oyun sunucusu", NotificationManager.IMPORTANCE_LOW)
+                      )
+                  }
+                  val n = buildNotification()
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                  } else {
+                      startForeground(NOTIF_ID, n)
+                  }
+              }
+
+              private fun buildNotification(): Notification {
+                  val openIntent = Intent(this, MainActivity::class.java)
+                  openIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+                  val open = PendingIntent.getActivity(
+                      this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                  )
+                  val stopIntent = Intent(this, GameService::class.java)
+                  stopIntent.action = ACTION_STOP
+                  val stop = PendingIntent.getService(
+                      this, 1, stopIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                  )
+                  return NotificationCompat.Builder(this, CHANNEL_ID)
+                      .setSmallIcon(R.drawable.ic_mole)
+                      .setContentTitle("Köstebek Kim sunucusu çalışıyor")
+                      .setContentText("Oyuncular linki açarak katılabilir (port $PORT)")
+                      .setContentIntent(open)
+                      .addAction(0, "Durdur", stop)
+                      .setOngoing(true)
+                      .setOnlyAlertOnce(true)
+                      .setPriority(NotificationCompat.PRIORITY_LOW)
+                      .build()
+              }
+
+              @Suppress("DEPRECATION")
+              private fun acquireLocks() {
+                  try {
+                      if (wakeLock == null) {
+                          val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                          val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kostebek:server")
+                          wl.setReferenceCounted(false)
+                          wl.acquire(10L * 60L * 60L * 1000L)
+                          wakeLock = wl
+                      }
+                  } catch (e: Exception) {
+                  }
+                  try {
+                      if (wifiLock == null) {
+                          val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                          val wl = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "kostebek:wifi")
+                          wl.setReferenceCounted(false)
+                          wl.acquire()
+                          wifiLock = wl
+                      }
+                  } catch (e: Exception) {
+                  }
+              }
+
+              private fun releaseLocks() {
+                  try {
+                      val wl = wakeLock
+                      if (wl != null && wl.isHeld) wl.release()
+                  } catch (e: Exception) {
+                  }
+                  wakeLock = null
+                  try {
+                      val fl = wifiLock
+                      if (fl != null && fl.isHeld) fl.release()
+                  } catch (e: Exception) {
+                  }
+                  wifiLock = null
+              }
+
+              private fun startServer() {
+                  if (server != null) return
+                  try {
+                      val s = GameServer(applicationContext, PORT)
+                      s.start(30000, false)
+                      server = s
+                      running = true
+                      lastError = null
+                  } catch (e: Exception) {
+                      running = false
+                      lastError = e.message ?: e.javaClass.simpleName
+                  }
+              }
+
+              private fun shutdownServer() {
+                  val s = server
+                  if (s != null) {
+                      try {
+                          s.release()
+                      } catch (e: Exception) {
+                      }
+                      try {
+                          s.stop()
+                      } catch (e: Exception) {
+                      }
+                  }
+                  server = null
+                  running = false
+                  releaseLocks()
+                  try {
+                      stopForeground(Service.STOP_FOREGROUND_REMOVE)
+                  } catch (e: Exception) {
+                  }
+              }
+          }
+          EOF
+          mkdir -p app/src/main/java/com/kostebek/game
+          cat > app/src/main/java/com/kostebek/game/MainActivity.kt <<'EOF'
+          package com.kostebek.game
+
+          import android.Manifest
+          import android.app.Activity
+          import android.content.ClipData
+          import android.content.ClipboardManager
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.Gravity
+          import android.view.View
+          import android.view.ViewGroup
+          import android.webkit.WebResourceError
+          import android.webkit.WebResourceRequest
+          import android.webkit.WebSettings
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+          import android.widget.Button
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.core.content.ContextCompat
+          import java.net.Inet4Address
+          import java.net.NetworkInterface
+          import java.util.Collections
+
+          class MainActivity : Activity() {
+
+              private val ui = Handler(Looper.getMainLooper())
+              private lateinit var body: LinearLayout
+              private lateinit var linkView: TextView
+              private lateinit var hintView: TextView
+              private lateinit var statusView: TextView
+              private lateinit var toggleView: TextView
+              private lateinit var web: WebView
+              private var currentUrl: String = ""
+
+              private val ticker = object : Runnable {
+                  override fun run() {
+                      refreshInfo()
+                      ui.postDelayed(this, 3000)
+                  }
+              }
+
+              private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+              private fun lp(w: Int, h: Int, weight: Float = 0f): LinearLayout.LayoutParams =
+                  LinearLayout.LayoutParams(w, h, weight)
+
+              private fun makeButton(text: String, bgHex: String, fgHex: String): Button {
+                  val b = Button(this)
+                  b.text = text
+                  b.setAllCaps(false)
+                  b.textSize = 15f
+                  b.setTextColor(Color.parseColor(fgHex))
+                  val gd = GradientDrawable()
+                  gd.setColor(Color.parseColor(bgHex))
+                  gd.cornerRadius = dp(14).toFloat()
+                  b.background = gd
+                  return b
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  val bg = Color.parseColor("#15100C")
+                  val panelBg = Color.parseColor("#1F1812")
+                  window.statusBarColor = bg
+                  window.navigationBarColor = bg
+                  val match = ViewGroup.LayoutParams.MATCH_PARENT
+                  val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+
+                  val root = LinearLayout(this)
+                  root.orientation = LinearLayout.VERTICAL
+                  root.setBackgroundColor(bg)
+
+                  body = LinearLayout(this)
+                  body.orientation = LinearLayout.VERTICAL
+                  body.setBackgroundColor(panelBg)
+                  body.setPadding(dp(14), dp(10), dp(14), dp(8))
+
+                  val title = TextView(this)
+                  title.text = "Oyuncular bu linki tarayıcıdan açsın"
+                  title.setTextColor(Color.parseColor("#A99A85"))
+                  title.textSize = 13f
+                  title.gravity = Gravity.CENTER
+                  body.addView(title, lp(match, wrap))
+
+                  linkView = TextView(this)
+                  linkView.textSize = 24f
+                  linkView.setTextColor(Color.parseColor("#F2A7B3"))
+                  linkView.typeface = Typeface.DEFAULT_BOLD
+                  linkView.gravity = Gravity.CENTER
+                  linkView.setPadding(0, dp(6), 0, dp(8))
+                  linkView.setTextIsSelectable(true)
+                  body.addView(linkView, lp(match, wrap))
+
+                  val row = LinearLayout(this)
+                  row.orientation = LinearLayout.HORIZONTAL
+                  val share = makeButton("Linki Paylaş", "#F2A7B3", "#2A1218")
+                  val copy = makeButton("Linki Kopyala", "#33271C", "#F1E7D6")
+                  val p1 = lp(0, dp(52), 1f)
+                  p1.rightMargin = dp(6)
+                  val p2 = lp(0, dp(52), 1f)
+                  p2.leftMargin = dp(6)
+                  row.addView(share, p1)
+                  row.addView(copy, p2)
+                  body.addView(row, lp(match, wrap))
+
+                  hintView = TextView(this)
+                  hintView.textSize = 12f
+                  hintView.setTextColor(Color.parseColor("#A99A85"))
+                  hintView.gravity = Gravity.CENTER
+                  hintView.setPadding(0, dp(8), 0, 0)
+                  body.addView(hintView, lp(match, wrap))
+
+                  statusView = TextView(this)
+                  statusView.textSize = 12f
+                  statusView.gravity = Gravity.CENTER
+                  statusView.setPadding(0, dp(4), 0, dp(2))
+                  body.addView(statusView, lp(match, wrap))
+
+                  toggleView = TextView(this)
+                  toggleView.text = "Linki gizle"
+                  toggleView.textSize = 13f
+                  toggleView.setTextColor(Color.parseColor("#A99A85"))
+                  toggleView.gravity = Gravity.CENTER
+                  toggleView.setBackgroundColor(panelBg)
+                  toggleView.setPadding(0, dp(6), 0, dp(10))
+
+                  web = WebView(this)
+                  web.setBackgroundColor(bg)
+                  val ws = web.settings
+                  ws.javaScriptEnabled = true
+                  ws.domStorageEnabled = true
+                  ws.cacheMode = WebSettings.LOAD_NO_CACHE
+                  WebView.setWebContentsDebuggingEnabled(true)
+                  web.webViewClient = object : WebViewClient() {
+                      override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                          if (request.isForMainFrame) {
+                              ui.postDelayed({ view.loadUrl(LOCAL_URL) }, 1200)
+                          }
+                      }
+                  }
+
+                  root.addView(body, lp(match, wrap))
+                  root.addView(toggleView, lp(match, wrap))
+                  root.addView(web, lp(match, 0, 1f))
+                  setContentView(root)
+
+                  share.setOnClickListener { shareLink() }
+                  copy.setOnClickListener { copyLink() }
+                  statusView.setOnClickListener { startServerService() }
+                  toggleView.setOnClickListener {
+                      if (body.visibility == View.VISIBLE) {
+                          body.visibility = View.GONE
+                          toggleView.text = "Oda linkini göster"
+                      } else {
+                          body.visibility = View.VISIBLE
+                          toggleView.text = "Linki gizle"
+                      }
+                  }
+
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                      checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                  ) {
+                      requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 10)
+                  }
+
+                  startServerService()
+                  web.loadUrl(LOCAL_URL)
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  ui.removeCallbacks(ticker)
+                  ui.post(ticker)
+              }
+
+              override fun onPause() {
+                  ui.removeCallbacks(ticker)
+                  super.onPause()
+              }
+
+              override fun onDestroy() {
+                  ui.removeCallbacksAndMessages(null)
+                  try {
+                      web.destroy()
+                  } catch (e: Exception) {
+                  }
+                  super.onDestroy()
+              }
+
+              @Suppress("DEPRECATION")
+              override fun onBackPressed() {
+                  moveTaskToBack(true)
+              }
+
+              private fun startServerService() {
+                  try {
+                      ContextCompat.startForegroundService(this, Intent(this, GameService::class.java))
+                  } catch (e: Exception) {
+                      Toast.makeText(this, "Servis başlatılamadı: " + (e.message ?: ""), Toast.LENGTH_LONG).show()
+                  }
+              }
+
+              private fun refreshInfo() {
+                  val ip = findLocalIp()
+                  if (ip != null) {
+                      currentUrl = "http://" + ip + ":" + GameService.PORT
+                      linkView.text = currentUrl
+                      hintView.text = "Herkes aynı Wi-Fi ağında olmalı (veya sen hotspot aç, onlar bağlansın)."
+                  } else {
+                      currentUrl = ""
+                      linkView.text = "Ağ bulunamadı"
+                      hintView.text = "Telefonu Wi-Fi ağına bağla ya da hotspot aç."
+                  }
+                  val err = GameService.lastError
+                  if (GameService.running) {
+                      statusView.text = "● Sunucu çalışıyor (port " + GameService.PORT + ")"
+                      statusView.setTextColor(Color.parseColor("#9CCF8A"))
+                  } else if (err != null) {
+                      statusView.text = "⚠ Sunucu hatası: " + err + " (dokun: yeniden dene)"
+                      statusView.setTextColor(Color.parseColor("#E8765C"))
+                  } else {
+                      statusView.text = "○ Sunucu başlatılıyor… (dokun: yeniden dene)"
+                      statusView.setTextColor(Color.parseColor("#F0C36A"))
+                  }
+              }
+
+              private fun shareLink() {
+                  if (currentUrl.isEmpty()) {
+                      Toast.makeText(this, "Önce Wi-Fi ağına bağlan.", Toast.LENGTH_SHORT).show()
+                      return
+                  }
+                  val i = Intent(Intent.ACTION_SEND)
+                  i.type = "text/plain"
+                  i.putExtra(Intent.EXTRA_TEXT, "Köstebek Kim oynayalım! Şu linki tarayıcıda aç: " + currentUrl)
+                  startActivity(Intent.createChooser(i, "Linki paylaş"))
+              }
+
+              private fun copyLink() {
+                  if (currentUrl.isEmpty()) {
+                      Toast.makeText(this, "Önce Wi-Fi ağına bağlan.", Toast.LENGTH_SHORT).show()
+                      return
+                  }
+                  val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                  cm.setPrimaryClip(ClipData.newPlainText("Köstebek Kim linki", currentUrl))
+                  Toast.makeText(this, "Link kopyalandı", Toast.LENGTH_SHORT).show()
+              }
+
+              private fun findLocalIp(): String? {
+                  var best: String? = null
+                  var bestScore = -100
+                  try {
+                      val ifaces = NetworkInterface.getNetworkInterfaces() ?: return null
+                      for (ni in Collections.list(ifaces)) {
+                          if (!ni.isUp || ni.isLoopback) continue
+                          val n = ni.name.lowercase()
+                          for (addr in Collections.list(ni.inetAddresses)) {
+                              if (addr !is Inet4Address || addr.isLoopbackAddress) continue
+                              val ip = addr.hostAddress ?: continue
+                              var score = 0
+                              if (addr.isSiteLocalAddress) score += 10
+                              if (n.startsWith("wlan")) {
+                                  score += 5
+                              } else if (n.startsWith("ap") || n.startsWith("swlan") || n.contains("hotspot")) {
+                                  score += 4
+                              }
+                              if (n.startsWith("rmnet") || n.startsWith("ccmni") || n.startsWith("tun") || n.startsWith("dummy")) {
+                                  score -= 8
+                              }
+                              if (score > bestScore) {
+                                  bestScore = score
+                                  best = ip
+                              }
+                          }
+                      }
+                  } catch (e: Exception) {
+                  }
+                  return best
+              }
+
+              companion object {
+                  private const val LOCAL_URL = "http://127.0.0.1:8080/"
+              }
+          }
+          EOF
+      - name: Oyun arayüzünü oluştur (index.html)
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets
+          cat > app/src/main/assets/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="tr">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+          <meta name="theme-color" content="#15100c">
+          <title>Köstebek Kim</title>
+          <style>
+          :root{
+            --soil:#15100c; --loam:#1f1812; --clay:#33271c; --parch:#f1e7d6; --dust:#a99a85;
+            --snout:#f2a7b3; --snout-ink:#2a1218; --lamp:#f0c36a; --moss:#9ccf8a; --ember:#e8765c;
+            --slab:"Rockwell","Roboto Slab","Noto Serif","Droid Serif",Georgia,serif;
+            --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+          }
+          *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+          html{background:var(--soil)}
+          body{margin:0;min-height:100vh;background:var(--soil);color:var(--parch);font:17px/1.45 var(--sans);
+            overscroll-behavior:none;-webkit-text-size-adjust:100%;
+            padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+          #app{max-width:520px;margin:0 auto;padding:0 16px 56px}
+          button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+          b{font-weight:700}
+          small{color:var(--dust);font-size:13px}
+
+          .top{display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px}
+          .logo{font-family:var(--slab);font-weight:800;font-size:20px}
+          .who{font-size:14px;color:var(--dust);display:flex;align-items:center;gap:8px;max-width:55%;white-space:nowrap}
+          .who span.nm{overflow:hidden;text-overflow:ellipsis}
+          .dot{width:9px;height:9px;border-radius:50%;background:#5a4b3b;display:inline-block;flex:none}
+          .dot.on{background:var(--moss)}
+          .banner{background:#4a2a20;color:#ffd8cc;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:15px}
+
+          h1{font-family:var(--slab);font-weight:800;font-size:42px;line-height:1.05;margin:4px 0 10px}
+          h2{font-family:var(--slab);font-weight:700;font-size:21px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+          h2.c{display:block;text-align:center}
+          .cnt{font:14px var(--sans);color:var(--dust)}
+          .c{text-align:center}
+          .panel{background:var(--loam);border:1px solid var(--clay);border-radius:18px;padding:16px;margin:0 0 14px}
+          .panel.center{text-align:center}
+          .panel p{margin:0 0 8px}
+          .lead{color:var(--dust);margin:0 0 14px}
+          .note{color:var(--dust);font-size:15px;text-align:center;margin:0 0 14px;padding:0 8px}
+          .lab{font-size:14px;color:var(--dust);margin:14px 0 7px;display:block}
+          .err{color:var(--ember);margin:10px 0 0;font-weight:600}
+
+          .join{padding-top:6px}
+          .mound{width:150px;height:62px;margin:18px 0 6px;border-radius:150px 150px 0 0;
+            background:radial-gradient(ellipse 34% 26% at 50% 100%,#070504 0 70%,transparent 72%),linear-gradient(180deg,#3a2b1d,#271d13)}
+          .inp{width:100%;font:inherit;font-size:20px;padding:15px 16px;border-radius:14px;border:1.5px solid var(--clay);
+            background:var(--soil);color:var(--parch);outline:none;margin-bottom:14px}
+          .inp:focus{border-color:var(--snout)}
+
+          .btn{display:block;width:100%;min-height:56px;padding:14px 18px;border-radius:16px;font-size:18px;font-weight:700;
+            text-align:center;margin:0 0 12px;background:var(--clay);color:var(--parch)}
+          .btn.pri{background:var(--snout);color:var(--snout-ink)}
+          .btn.big{min-height:68px;font-size:21px}
+          .btn.ghost{background:transparent;border:1.5px solid var(--clay);color:var(--dust)}
+          .btn.good{background:var(--moss);color:#12220d}
+          .btn.bad{background:var(--ember);color:#2b0f08}
+          .btn:active{filter:brightness(.88)}
+          .btn[disabled]{opacity:.4}
+          .row2{display:flex;gap:10px}
+          .row2 .btn{margin-bottom:0}
+
+          .prow{display:flex;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid var(--clay)}
+          .prow:last-child{border-bottom:0}
+          .prow.off .pn{color:var(--dust)}
+          .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+          .pt{color:var(--dust);font-size:14px;white-space:nowrap}
+          .gain{color:var(--moss);font-weight:700;font-size:14px}
+          .crown{color:var(--lamp);font-style:normal}
+          .x{width:38px;height:38px;border-radius:50%;background:var(--clay);color:var(--dust);font-size:22px;line-height:1;flex:none}
+
+          .chips{display:flex;flex-wrap:wrap;gap:8px}
+          .chip{padding:10px 14px;border-radius:999px;border:1.5px solid var(--clay);font-size:15px;color:var(--dust)}
+          .chip.on{background:var(--snout);color:var(--snout-ink);border-color:var(--snout);font-weight:700}
+          .segs{display:flex;gap:8px}
+          .segs.wrap{flex-wrap:wrap}
+          .seg{flex:1;min-width:84px;padding:13px 8px;border-radius:12px;border:1.5px solid var(--clay);color:var(--dust);font-size:15px;text-align:center}
+          .seg.on{background:var(--snout);color:var(--snout-ink);border-color:var(--snout);font-weight:700}
+          .kv{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 0;border-bottom:1px solid var(--clay)}
+          .kv:last-child{border-bottom:0}
+          .kv span{color:var(--dust);font-size:15px}
+          .kv b{text-align:right}
+          .kv b.slab{font-family:var(--slab);font-size:24px}
+
+          .info{text-align:center;margin:2px 0 14px}
+          .info .rn{color:var(--dust);font-size:14px}
+          .info .cat{font-family:var(--slab);font-weight:800;font-size:28px;margin:2px 0 4px}
+          .info .starter{color:var(--dust);font-size:15px}
+
+          .hold{position:relative;min-height:290px;border-radius:30px;margin:0 0 16px;overflow:hidden;
+            -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;cursor:pointer;
+            background:radial-gradient(ellipse 58% 20% at 50% 82%,#070504 0 64%,transparent 66%),linear-gradient(180deg,#2e2318,#1b140d);
+            border:2px solid var(--clay);display:flex;align-items:center;justify-content:center;text-align:center;padding:26px}
+          .hold .cover .t1{font-family:var(--slab);font-size:30px;font-weight:800;margin-bottom:6px}
+          .hold .cover .t2{color:var(--dust)}
+          .hold .reveal{display:none;width:100%}
+          .hold.on{background:var(--parch);color:#1c1610;border-color:var(--parch)}
+          .hold.on .cover{display:none}
+          .hold.on .reveal{display:block}
+          .hold.mole.on{background:#2b0f12;color:var(--snout);border-color:var(--snout)}
+          .word{font-family:var(--slab);font-weight:800;font-size:clamp(34px,11vw,58px);line-height:1.08;word-break:break-word}
+          .sub{margin-top:12px;font-size:16px;opacity:.75}
+          .moletxt{font-family:var(--slab);font-weight:800;font-size:clamp(32px,10vw,50px);line-height:1.1}
+
+          .timer{font-family:var(--slab);font-weight:800;font-size:36px;color:var(--lamp);text-align:center;margin:2px 0 4px}
+          .pick{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:64px;padding:16px;margin:0 0 10px;
+            border-radius:16px;border:2px solid var(--clay);background:var(--loam);font-size:19px;font-weight:600;text-align:left}
+          .pick.sel{border-color:var(--snout);background:#3a2229}
+          .pick .tick{width:30px;height:30px;border-radius:50%;border:2px solid var(--clay);display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--snout-ink)}
+          .pick.sel .tick{background:var(--snout);border-color:var(--snout)}
+          .big2{font-family:var(--slab);font-weight:800;font-size:26px;margin:4px 0 12px}
+
+          .verdict{text-align:center;padding:8px 0 16px}
+          .verdict .title{font-family:var(--slab);font-weight:800;font-size:36px;line-height:1.1}
+          .verdict .why{color:var(--dust);margin-top:8px}
+          .vrow{margin:0 0 12px}
+          .vrow .t{display:flex;justify-content:space-between;font-size:15px;margin-bottom:5px}
+          .vrow .b{height:10px;border-radius:6px;background:var(--clay);overflow:hidden}
+          .vrow .b i{display:block;height:100%;background:var(--dust)}
+          .vrow.hit .b i{background:var(--ember)}
+          .guess{padding:12px 0;border-bottom:1px solid var(--clay)}
+          .guess:last-child{border-bottom:0}
+          .guess .g1{font-weight:700;font-size:18px}
+          .guess .g2{color:var(--dust);font-size:14px;margin:2px 0 10px}
+
+          .shade{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(8,5,3,.74);display:flex;align-items:flex-end;justify-content:center;padding:16px;z-index:20}
+          .dlg{width:100%;max-width:520px;background:var(--loam);border:1px solid var(--clay);border-radius:22px;padding:20px}
+          .dlg p{margin:0 0 16px;font-size:18px}
+          .toast{position:fixed;left:50%;bottom:30px;-webkit-transform:translateX(-50%);transform:translateX(-50%);background:var(--parch);color:#1c1610;
+            padding:12px 18px;border-radius:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90%;text-align:center}
+          .toast.show{opacity:1}
+          .wait{text-align:center;color:var(--dust);padding:70px 0}
+          @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+          </style>
+          </head>
+          <body>
+          <div id="app"></div>
+          <script>
+          (function(){
+          'use strict';
+
+          var app = document.getElementById('app');
+
+          function esc(s){
+            return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+              return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+            });
+          }
+          function vib(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} }
+
+          var LS = {
+            get:function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+            set:function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+          };
+          var token = LS.get('kk_token');
+          if(!token){ token = Math.random().toString(36).slice(2) + Date.now().toString(36); LS.set('kk_token', token); }
+
+          var S = {
+            name: LS.get('kk_name') || '',
+            nameDraft: LS.get('kk_name') || '',
+            want: !!LS.get('kk_name'),
+            conn: false,
+            st: null,
+            cats: [],
+            err: '',
+            holding: false,
+            picks: [],
+            voteKey: '',
+            changing: false,
+            local: null,
+            localAt: 0,
+            endsAt: 0,
+            lastSeq: -1,
+            guessText: '',
+            modal: null,
+            prevPhase: ''
+          };
+
+          /* ---------- bağlantı ---------- */
+          var ws = null, retry = null, lastRx = 0;
+
+          function wsUrl(){ return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'; }
+
+          function send(o){
+            if(ws && ws.readyState === 1){
+              try{ ws.send(JSON.stringify(o)); return true; }catch(e){ return false; }
+            }
+            return false;
+          }
+          function sendJoin(){ send({t:'join', name:S.name, token:token}); }
+
+          function scheduleRetry(){
+            if(retry) return;
+            retry = setTimeout(function(){ retry = null; connect(); }, 1200);
+          }
+          function connect(){
+            if(ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+            var sock;
+            try{ sock = new WebSocket(wsUrl()); }catch(e){ scheduleRetry(); return; }
+            ws = sock;
+            sock.onopen = function(){
+              if(ws !== sock) return;
+              S.conn = true; S.lastSeq = -1; lastRx = Date.now();
+              if(S.want && S.name) sendJoin();
+              render();
+            };
+            sock.onmessage = function(ev){
+              if(ws !== sock) return;
+              lastRx = Date.now();
+              var m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
+              onMsg(m);
+            };
+            sock.onclose = function(){
+              if(ws === sock){ ws = null; S.conn = false; render(); scheduleRetry(); }
+            };
+            sock.onerror = function(){ try{ sock.close(); }catch(e){} };
+          }
+          function dropAndReconnect(){
+            var old = ws; ws = null; S.conn = false;
+            if(old){ try{ old.onclose = null; old.onmessage = null; old.close(); }catch(e){} }
+            render(); connect();
+          }
+          setInterval(function(){
+            if(ws && ws.readyState === 1){
+              send({t:'ping'});
+              if(Date.now() - lastRx > 25000) dropAndReconnect();
+            }else if(!ws){ connect(); }
+          }, 8000);
+          document.addEventListener('visibilitychange', function(){
+            if(document.hidden){ S.holding = false; applyHold(); return; }
+            if(!ws || ws.readyState !== 1) dropAndReconnect(); else send({t:'ping'});
+          });
+          window.addEventListener('online', function(){ if(!ws || ws.readyState !== 1) dropAndReconnect(); });
+
+          function onMsg(m){
+            if(m.t === 'state'){ onState(m); }
+            else if(m.t === 'err'){
+              if(m.ctx === 'join'){ S.want = false; S.st = null; S.err = m.msg || 'Katılınamadı.'; render(); }
+              else toast(m.msg || 'Bir sorun oluştu.');
+            }
+            else if(m.t === 'kicked'){
+              S.want = false; S.st = null; LS.set('kk_name', ''); S.err = 'Kurucu seni odadan çıkardı.'; render();
+            }
+          }
+          function onState(m){
+            if(m.seq <= S.lastSeq) return;
+            S.lastSeq = m.seq;
+            S.st = m; S.err = '';
+            if(m.categories) S.cats = m.categories;
+            if(m.phase !== S.prevPhase){ S.prevPhase = m.phase; if(m.phase !== 'lobby') vib(45); }
+            if(m.phase === 'voting' && m.round){
+              var vk = m.round.no + ':' + m.round.voteNo;
+              if(vk !== S.voteKey){ S.voteKey = vk; S.picks = []; S.changing = false; }
+            }
+            if(m.phase !== 'guess') S.guessText = '';
+            S.endsAt = (m.round && m.round.endsIn > 0) ? Date.now() + m.round.endsIn : 0;
+            render();
+          }
+
+          /* ---------- yardımcılar ---------- */
+          function toast(msg){
+            var t = document.getElementById('toast');
+            if(!t){ t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+            t.textContent = msg; t.className = 'toast show';
+            clearTimeout(toast._t);
+            toast._t = setTimeout(function(){ t.className = 'toast'; }, 2800);
+          }
+          function ask(msg, okLabel, payload){ S.modal = {msg:msg, ok:okLabel, send:payload}; render(); }
+          function fmt(ms){
+            var s = Math.ceil(ms / 1000), m = Math.floor(s / 60); s = s % 60;
+            return m + ':' + (s < 10 ? '0' : '') + s;
+          }
+          function tick(){
+            var el = document.getElementById('timer');
+            if(!el) return;
+            if(!S.endsAt){ el.textContent = 'Süre sınırsız'; return; }
+            var left = S.endsAt - Date.now();
+            el.textContent = left > 0 ? fmt(left) : 'Süre doldu';
+          }
+          setInterval(tick, 300);
+
+          function applyHold(){
+            var el = document.getElementById('holdcard');
+            if(el){ if(S.holding) el.classList.add('on'); else el.classList.remove('on'); }
+          }
+          document.addEventListener('pointerdown', function(e){
+            if(e.target.closest && e.target.closest('[data-hold]')){ S.holding = true; applyHold(); }
+          });
+          ['pointerup','pointercancel','touchend','touchcancel','mouseup','blur'].forEach(function(ev){
+            window.addEventListener(ev, function(){ if(S.holding){ S.holding = false; applyHold(); } });
+          });
+          document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+          document.addEventListener('selectstart', function(e){ if(e.target.closest && e.target.closest('[data-hold]')) e.preventDefault(); });
+
+          function curSet(st){
+            if(S.local && Date.now() - S.localAt < 1500) return S.local;
+            return st.settings;
+          }
+          function cloneSet(){
+            var c = curSet(S.st);
+            return {categories:(c.categories || []).slice(), moleCount:c.moleCount, voteSeconds:c.voteSeconds};
+          }
+          function pushSettings(s){
+            S.local = s; S.localAt = Date.now();
+            send({t:'settings', categories:s.categories, moleCount:s.moleCount, voteSeconds:s.voteSeconds});
+            render();
+          }
+
+          /* ---------- görünümler ---------- */
+          function topbar(){
+            var st = S.st;
+            var label = (S.want && st) ? esc(st.you.name) : (S.conn ? 'bağlı' : 'bağlanıyor');
+            return '<header class="top"><div class="logo">Köstebek Kim</div>' +
+              '<div class="who"><span class="dot' + (S.conn ? ' on' : '') + '"></span><span class="nm">' + label + '</span></div></header>' +
+              ((S.want && !S.conn) ? '<div class="banner">Bağlantı koptu, yeniden bağlanılıyor…</div>' : '');
+          }
+
+          function viewJoin(){
+            return '<section class="join">' +
+              '<div class="mound"></div>' +
+              '<h1>Aranızdaki köstebeği bulun</h1>' +
+              '<p class="lead">Herkes aynı kelimeyi görür, bir kişi hariç. Yüz yüze konuşun, ipucu verin, sonra oy kullanın.</p>' +
+              '<label class="lab" for="nameInput">Adın</label>' +
+              '<input id="nameInput" class="inp" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Örneğin Elif" value="' + esc(S.nameDraft) + '">' +
+              '<button class="btn pri big" data-act="join">Lobiye gir</button>' +
+              (S.err ? '<div class="err">' + esc(S.err) + '</div>' : '') +
+              '</section>';
+          }
+          function viewConnecting(){ return '<div class="wait">Odaya bağlanılıyor…</div>'; }
+
+          function playerRows(st, host){
+            var canKick = host && (st.phase === 'lobby' || st.phase === 'result');
+            return st.players.map(function(p){
+              var me = p.name === st.you.name;
+              return '<div class="prow' + (p.connected ? '' : ' off') + '">' +
+                '<span class="dot' + (p.connected ? ' on' : '') + '"></span>' +
+                '<span class="pn">' + esc(p.name) + (p.host ? ' <i class="crown">♛</i>' : '') + (me ? ' <small>(sen)</small>' : '') + (p.connected ? '' : ' <small>çevrimdışı</small>') + '</span>' +
+                '<span class="pt">' + p.score + ' puan</span>' +
+                ((canKick && !p.host && !me) ? '<button class="x" data-act="kick" data-name="' + esc(p.name) + '" aria-label="Oyuncuyu çıkar">×</button>' : '') +
+                '</div>';
+            }).join('');
+          }
+
+          function settingsEditor(st){
+            var s = curSet(st), sel = s.categories || [], all = sel.length === 0;
+            var chips = '<button class="chip' + (all ? ' on' : '') + '" data-act="catAll">Karışık (hepsi)</button>';
+            S.cats.forEach(function(c){
+              chips += '<button class="chip' + (sel.indexOf(c.name) >= 0 ? ' on' : '') + '" data-act="cat" data-name="' + esc(c.name) + '">' + esc(c.icon) + ' ' + esc(c.name) + '</button>';
+            });
+            var mc = '', vs = '';
+            [1, 2].forEach(function(n){
+              mc += '<button class="seg' + (s.moleCount === n ? ' on' : '') + '" data-act="mole" data-n="' + n + '">' + n + ' köstebek</button>';
+            });
+            [[30,'30 sn'],[60,'1 dk'],[90,'1,5 dk'],[120,'2 dk'],[180,'3 dk'],[0,'Sınırsız']].forEach(function(a){
+              vs += '<button class="seg' + (s.voteSeconds === a[0] ? ' on' : '') + '" data-act="vsec" data-n="' + a[0] + '">' + a[1] + '</button>';
+            });
+            return '<section class="panel"><h2>Ayarlar</h2>' +
+              '<span class="lab" style="margin-top:0">Kategori (birden fazla seçebilirsin)</span><div class="chips">' + chips + '</div>' +
+              '<span class="lab">Köstebek sayısı</span><div class="segs">' + mc + '</div>' +
+              '<span class="lab">Oylama süresi</span><div class="segs wrap">' + vs + '</div>' +
+              '<div class="note" style="margin:14px 0 0">En az 3 oyuncu gerekir. 2 köstebek için en az 5 oyuncu.</div></section>';
+          }
+          function settingsSummary(st){
+            var s = st.settings, cats = (s.categories && s.categories.length) ? s.categories.join(', ') : 'Karışık (hepsi)';
+            return '<section class="panel"><h2>Tur ayarları</h2>' +
+              '<div class="kv"><span>Kategori</span><b>' + esc(cats) + '</b></div>' +
+              '<div class="kv"><span>Köstebek sayısı</span><b>' + s.moleCount + '</b></div>' +
+              '<div class="kv"><span>Oylama süresi</span><b>' + (s.voteSeconds ? s.voteSeconds + ' saniye' : 'Sınırsız') + '</b></div></section>';
+          }
+
+          function viewLobby(st){
+            var me = st.you, host = me.host, on = 0, i, h = '';
+            for(i = 0; i < st.players.length; i++) if(st.players[i].connected) on++;
+            h += '<section class="panel"><h2>Oyuncular <span class="cnt">' + on + ' bağlı</span></h2>' + playerRows(st, host) + '</section>';
+            if(host){
+              h += settingsEditor(st);
+              h += '<button class="btn pri big" data-act="start">Turu başlat</button>';
+              h += '<button class="btn ghost" data-act="resetscores">Skorları sıfırla</button>';
+            }else{
+              h += settingsSummary(st);
+              h += '<div class="note">Kurucu turu başlatınca rolün burada görünecek.</div>';
+              h += '<button class="btn ghost" data-act="leave">Odadan çık</button>';
+            }
+            return h;
+          }
+
+          function viewSpectator(st){
+            return '<section class="panel center"><h2 class="c">Tur devam ediyor</h2><p class="lead">Sonraki turda sen de oynayacaksın. Biraz bekle.</p></section>' +
+              '<section class="panel"><h2>Skor tablosu</h2>' + playerRows(st, false) + '</section>';
+          }
+
+          function holdCard(me){
+            var mole = me.role === 'mole';
+            var inner = mole
+              ? '<div class="moletxt">Sen KÖSTEBEKSİN</div><div class="sub">Kategori: ' + esc(me.category) + '</div>'
+              : '<div class="word">' + esc(me.word) + '</div><div class="sub">Kategori: ' + esc(me.category) + '</div>';
+            return '<div id="holdcard" class="hold' + (mole ? ' mole' : '') + '" data-hold="1">' +
+              '<div class="cover"><div class="t1">Basılı tut</div><div class="t2">Bırakınca gizlenir, yandakine göstermeden bak.</div></div>' +
+              '<div class="reveal">' + inner + '</div></div>';
+          }
+
+          function viewPlaying(st){
+            var me = st.you, r = st.round, host = me.host, h = '';
+            h += '<section class="info"><div class="rn">Tur ' + r.no + ', aranızda ' + r.moleCount + ' köstebek var</div>' +
+              '<div class="cat">' + esc(r.icon) + ' ' + esc(r.category) + '</div>' +
+              '<div class="starter">İlk ipucunu <b>' + esc(r.starter) + '</b> versin.</div></section>';
+            h += holdCard(me);
+            if(host){
+              h += '<button class="btn pri big" data-act="startvote">Oylamayı başlat</button>';
+              h += '<button class="btn ghost" data-act="tolobby">Turu iptal et</button>';
+            }else{
+              h += '<div class="note">Sırayla kelimeyle ilgili ipucu verin ve tartışın. Hazır olunca kurucu oylamayı başlatır.</div>';
+            }
+            return h;
+          }
+
+          function viewVoting(st){
+            var me = st.you, r = st.round, k = r.moleCount, h = '';
+            h += '<section class="panel center"><h2 class="c">Köstebek kim?</h2><p class="lead">' +
+              (k > 1 ? 'Köstebek olduğunu düşündüğün <b>' + k + ' kişiyi</b> seç.' : 'Köstebek olduğunu düşündüğün kişiyi seç.') +
+              '</p><div class="timer" id="timer"></div><div class="cnt c">' + r.voted + ' / ' + r.total + ' oy verildi</div></section>';
+            if(me.voted && !S.changing){
+              h += '<section class="panel center"><p>Oyun kaydedildi:</p><div class="big2">' + esc(me.picks.join(' ve ')) + '</div>' +
+                '<button class="btn ghost" style="margin:0" data-act="changevote">Oyu değiştir</button></section>';
+            }else{
+              st.players.forEach(function(p){
+                if(!p.inRound || p.name === me.name) return;
+                var on = S.picks.indexOf(p.name) >= 0;
+                h += '<button class="pick' + (on ? ' sel' : '') + '" data-act="pick" data-name="' + esc(p.name) + '"><span>' + esc(p.name) +
+                  (p.voted ? ' <small>oy verdi</small>' : '') + '</span><span class="tick">' + (on ? '✓' : '') + '</span></button>';
+              });
+              h += '<button class="btn pri big" data-act="sendvote"' + (S.picks.length === k ? '' : ' disabled') + '>Oyu gönder (' + S.picks.length + '/' + k + ')</button>';
+            }
+            if(me.host) h += '<button class="btn ghost" data-act="endvote">Oylamayı şimdi bitir</button>';
+            return h;
+          }
+
+          function viewTie(st){
+            var me = st.you, names = st.tie.names || [], h = '<section class="panel center"><h2 class="c">Oylama berabere</h2>';
+            h += names.length ? '<p class="lead">Eşit oy alanlar: <b>' + esc(names.join(', ')) + '</b></p>' : '<p class="lead">Yeterli oy çıkmadı.</p>';
+            h += '</section>';
+            if(me.host){
+              h += '<button class="btn pri big" data-act="revote">Tekrar oyla</button>';
+              h += '<button class="btn" data-act="draw">Berabere bitir</button>';
+            }else{
+              h += '<div class="note">Kurucu tekrar oylama mı, berabere mi diye karar veriyor.</div>';
+            }
+            return h;
+          }
+
+          function viewGuess(st){
+            var me = st.you, g = st.guess, host = me.host, h = '';
+            var amMole = g.moles.indexOf(me.name) >= 0, mine = null;
+            g.items.forEach(function(x){ if(x.name === me.name) mine = x; });
+            h += '<section class="panel center"><h2 class="c">Köstebek yakalandı</h2><p class="lead">' + esc(g.moles.join(' ve ')) +
+              ' gizli kelimeyi tahmin edebilir. Doğru bilirse köstebek kazanır.</p><div class="timer" id="timer"></div></section>';
+            if(amMole){
+              if(!mine){
+                h += '<section class="panel"><label class="lab" for="guessInput" style="margin-top:0">Gizli kelime ne?</label>' +
+                  '<input id="guessInput" class="inp" maxlength="40" autocomplete="off" placeholder="Tahminini yaz" value="' + esc(S.guessText) + '">' +
+                  '<button class="btn pri" style="margin:0" data-act="sendguess">Tahmini gönder</button></section>';
+              }else{
+                h += '<section class="panel center"><p>Tahminin: <b>' + esc(mine.text) + '</b></p><p class="lead" style="margin:0">' +
+                  (mine.status === 'pending' ? (g.hostMole ? 'Kontrol ediliyor…' : 'Kurucu kontrol ediyor…') : (mine.status === 'ok' ? 'Doğru!' : 'Yanlış.')) + '</p></section>';
+              }
+            }else if(me.word){
+              h += holdCard(me);
+            }
+            var shown = g.items.filter(function(x){ return host ? x.status !== 'pending' : true; });
+            if(host){
+              g.items.forEach(function(x){
+                if(x.status !== 'pending') return;
+                h += '<section class="panel"><div class="guess"><div class="g1">' + esc(x.name) + ': ' + esc(x.text) + '</div>' +
+                  '<div class="g2">Sistem önerisi: ' + (x.auto ? 'doğru görünüyor' : 'yanlış görünüyor') + '</div>' +
+                  '<div class="row2"><button class="btn bad" data-act="confirm" data-name="' + esc(x.name) + '" data-n="0">Yanlış</button>' +
+                  '<button class="btn good" data-act="confirm" data-name="' + esc(x.name) + '" data-n="1">Doğru</button></div></div></section>';
+              });
+            }
+            if(shown.length && !(amMole && shown.length === 1 && mine)){
+              h += '<section class="panel"><h2>Tahminler</h2>';
+              shown.forEach(function(x){
+                h += '<div class="guess"><div class="g1">' + esc(x.name) + ': ' + esc(x.text) + '</div><div class="g2" style="margin:0">' +
+                  (x.status === 'pending' ? 'Kontrol ediliyor' : (x.status === 'ok' ? 'Doğru' : 'Yanlış')) + '</div></div>';
+              });
+              h += '</section>';
+            }
+            if(host) h += '<button class="btn ghost" data-act="skipguess">Tahmin yok, turu bitir</button>';
+            else if(!amMole) h += '<div class="note">Köstebeğin tahminini kurucu onaylayacak.</div>';
+            return h;
+          }
+
+          function viewResult(st){
+            var R = st.result, me = st.you, host = me.host, h = '', i;
+            var title = R.outcome === 'players' ? 'Oyuncular kazandı' :
+              (R.outcome === 'moles' ? (R.moles.length > 1 ? 'Köstebekler kazandı' : 'Köstebek kazandı') : 'Berabere');
+            h += '<section class="verdict"><div class="title">' + title + '</div><div class="why">' + esc(R.reason) + '</div></section>';
+            h += '<section class="panel"><div class="kv"><span>' + (R.moles.length > 1 ? 'Köstebekler' : 'Köstebek') + '</span><b>' + esc(R.moles.join(' ve ')) + '</b></div>' +
+              '<div class="kv"><span>Gizli kelime</span><b class="slab">' + esc(R.word) + '</b></div>' +
+              '<div class="kv"><span>Kategori</span><b>' + esc(R.icon) + ' ' + esc(R.category) + '</b></div></section>';
+            var max = 0;
+            for(i = 0; i < R.votes.length; i++) if(R.votes[i].count > max) max = R.votes[i].count;
+            if(max > 0){
+              h += '<section class="panel"><h2>Oylar</h2>';
+              R.votes.forEach(function(v){
+                var isMole = R.moles.indexOf(v.name) >= 0;
+                h += '<div class="vrow' + (isMole ? ' hit' : '') + '"><div class="t"><span>' + esc(v.name) + (isMole ? ' (köstebek)' : '') + '</span><b>' + v.count + '</b></div>' +
+                  '<div class="b"><i style="width:' + Math.round(v.count / max * 100) + '%"></i></div></div>';
+              });
+              h += '</section>';
+            }
+            var gain = {};
+            (R.points || []).forEach(function(p){ gain[p.name] = p.pts; });
+            var sorted = st.players.slice().sort(function(a, b){ return b.score - a.score; });
+            h += '<section class="panel"><h2>Skor tablosu</h2>' + sorted.map(function(p){
+              return '<div class="prow' + (p.connected ? '' : ' off') + '"><span class="pn">' + esc(p.name) + (p.name === me.name ? ' <small>(sen)</small>' : '') + '</span>' +
+                (gain[p.name] ? '<span class="gain">+' + gain[p.name] + '</span>' : '') + '<span class="pt">' + p.score + ' puan</span>' +
+                ((host && !p.host && p.name !== me.name) ? '<button class="x" data-act="kick" data-name="' + esc(p.name) + '" aria-label="Oyuncuyu çıkar">×</button>' : '') + '</div>';
+            }).join('') + '</section>';
+            if(host){
+              h += '<button class="btn pri big" data-act="newround">Yeni tur</button>';
+              h += '<button class="btn ghost" data-act="tolobby">Lobiye dön ve ayarları değiştir</button>';
+            }else{
+              h += '<div class="note">Kurucunun yeni tur başlatması bekleniyor.</div>';
+            }
+            return h;
+          }
+
+          function viewModal(){
+            var m = S.modal;
+            return '<div class="shade"><div class="dlg"><p>' + esc(m.msg) + '</p><div class="row2">' +
+              '<button class="btn ghost" data-act="mno">Vazgeç</button><button class="btn pri" data-act="mok">' + esc(m.ok || 'Evet') + '</button></div></div></div>';
+          }
+
+          function viewGame(st){
+            var me = st.you;
+            if(st.phase === 'lobby') return viewLobby(st);
+            if(st.phase === 'result') return viewResult(st);
+            if(!me.inRound) return viewSpectator(st);
+            if(st.phase === 'playing') return viewPlaying(st);
+            if(st.phase === 'voting') return viewVoting(st);
+            if(st.phase === 'tie') return viewTie(st);
+            if(st.phase === 'guess') return viewGuess(st);
+            return '';
+          }
+
+          function saveFocus(){
+            var a = document.activeElement;
+            if(a && a.id && a.tagName === 'INPUT'){
+              var s = null, e = null;
+              try{ s = a.selectionStart; e = a.selectionEnd; }catch(x){}
+              return {id:a.id, s:s, e:e};
+            }
+            return null;
+          }
+          function restoreFocus(f){
+            if(!f) return;
+            var el = document.getElementById(f.id);
+            if(el){ el.focus(); try{ if(f.s != null) el.setSelectionRange(f.s, f.e); }catch(x){} }
+          }
+
+          function render(){
+            var f = saveFocus(), html;
+            try{
+              var body;
+              if(!S.want) body = viewJoin();
+              else if(!S.st) body = viewConnecting();
+              else body = viewGame(S.st);
+              html = topbar() + body + (S.modal ? viewModal() : '');
+            }catch(err){
+              html = topbar() + '<section class="panel"><h2>Bir sorun oluştu</h2><p class="lead">' + esc(err && err.message) + '</p><button class="btn" data-act="reload">Sayfayı yenile</button></section>';
+            }
+            app.innerHTML = html;
+            restoreFocus(f); applyHold(); tick();
+          }
+
+          /* ---------- eylemler ---------- */
+          function doJoin(){
+            var inp = document.getElementById('nameInput');
+            var v = (inp ? inp.value : S.nameDraft).replace(/\s+/g, ' ').trim();
+            if(!v){ S.err = 'Önce bir isim yaz.'; render(); return; }
+            S.name = v; S.nameDraft = v; S.want = true; S.err = ''; LS.set('kk_name', v);
+            if(!send({t:'join', name:v, token:token})) connect();
+            render();
+          }
+          function doGuess(){
+            var inp = document.getElementById('guessInput');
+            var v = (inp ? inp.value : S.guessText).trim();
+            if(!v){ toast('Tahminini yaz.'); return; }
+            send({t:'guess', text:v});
+          }
+
+          app.addEventListener('input', function(e){
+            if(e.target.id === 'nameInput') S.nameDraft = e.target.value;
+            if(e.target.id === 'guessInput') S.guessText = e.target.value;
+          });
+          app.addEventListener('keydown', function(e){
+            if(e.key === 'Enter'){
+              if(e.target.id === 'nameInput') doJoin();
+              else if(e.target.id === 'guessInput') doGuess();
+            }
+          });
+          app.addEventListener('click', function(e){
+            var el = e.target.closest ? e.target.closest('[data-act]') : null;
+            if(!el) return;
+            var a = el.getAttribute('data-act'), nm = el.getAttribute('data-name'), n = parseInt(el.getAttribute('data-n'), 10);
+            var st = S.st, s, i;
+            switch(a){
+              case 'reload': location.reload(); break;
+              case 'join': doJoin(); break;
+              case 'leave':
+                send({t:'leave'}); S.want = false; S.st = null; LS.set('kk_name', ''); S.err = ''; render(); break;
+              case 'catAll':
+                s = cloneSet(); s.categories = []; pushSettings(s); break;
+              case 'cat':
+                s = cloneSet(); i = s.categories.indexOf(nm);
+                if(i >= 0) s.categories.splice(i, 1); else s.categories.push(nm);
+                pushSettings(s); break;
+              case 'mole': s = cloneSet(); s.moleCount = n; pushSettings(s); break;
+              case 'vsec': s = cloneSet(); s.voteSeconds = n; pushSettings(s); break;
+              case 'start': send({t:'start'}); break;
+              case 'newround': send({t:'newround'}); break;
+              case 'resetscores': ask('Tüm skorlar ve kullanılmış kelime listesi sıfırlansın mı?', 'Sıfırla', {t:'resetscores'}); break;
+              case 'tolobby': ask('Bu tur bitirilip lobiye dönülsün mü?', 'Lobiye dön', {t:'tolobby'}); break;
+              case 'startvote': send({t:'startvote'}); break;
+              case 'endvote':
+                if(st && st.round && st.round.voted < st.round.total) ask('Henüz herkes oy vermedi. Oylama şimdi bitirilsin mi?', 'Bitir', {t:'endvote'});
+                else send({t:'endvote'});
+                break;
+              case 'pick':
+                if(!st || !st.round) break;
+                i = S.picks.indexOf(nm);
+                if(i >= 0) S.picks.splice(i, 1);
+                else{
+                  if(st.round.moleCount === 1) S.picks = [nm];
+                  else{ S.picks.push(nm); if(S.picks.length > st.round.moleCount) S.picks.shift(); }
+                }
+                render(); break;
+              case 'sendvote':
+                if(st && st.round && S.picks.length === st.round.moleCount){ send({t:'vote', picks:S.picks}); S.changing = false; }
+                break;
+              case 'changevote': S.changing = true; S.picks = (st && st.you.picks) ? st.you.picks.slice() : []; render(); break;
+              case 'revote': send({t:'revote'}); break;
+              case 'draw': send({t:'draw'}); break;
+              case 'sendguess': doGuess(); break;
+              case 'confirm': send({t:'confirm', name:nm, ok:n === 1}); break;
+              case 'skipguess': ask('Tahmin beklenmeden tur bitirilsin mi? Oyuncular kazanır.', 'Turu bitir', {t:'skipguess'}); break;
+              case 'kick': ask(nm + ' odadan çıkarılsın mı?', 'Çıkar', {t:'kick', name:nm}); break;
+              case 'mok': if(S.modal && S.modal.send) send(S.modal.send); S.modal = null; render(); break;
+              case 'mno': S.modal = null; render(); break;
+            }
+          });
+
+          render();
+          connect();
+          })();
+          </script>
+          </body>
+          </html>
+          EOF
+      - name: Kelime havuzunu oluştur (words.json)
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets
+          cat > app/src/main/assets/words.json <<'EOF'
+          {"categories":[
+          {"name": "Yiyecekler", "icon": "🍽️", "words": ["Pizza", "Hamburger", "Lahmacun", "Pide", "Döner", "İskender", "Adana Kebap", "Köfte", "Mantı", "Karnıyarık", "İmam Bayıldı", "Kuru Fasulye", "Pilav", "Makarna", "Spagetti", "Omlet", "Menemen", "Sucuklu Yumurta", "Simit", "Poğaça", "Börek", "Gözleme", "Mercimek Çorbası", "Tavuk Çorbası", "Sushi", "Tavuk Şiş", "Pirzola", "Biftek", "Sosis", "Sandviç", "Tost", "Patates Kızartması", "Yaprak Sarma", "Zeytinyağlı Dolma", "Etli Nohut", "Hamsi Tava", "Balık Ekmek", "Levrek", "Karides", "Midye Dolma", "Kokoreç", "Kumpir", "Tantuni", "Çiğ Köfte", "Yoğurt", "Beyaz Peynir", "Zeytin", "Reçel", "Bal", "Tereyağı", "Yumurta", "Ekmek", "Lavaş", "Salata", "Turşu", "Taco", "Nugget"]},
+          {"name": "İçecekler", "icon": "🥤", "words": ["Çay", "Türk Kahvesi", "Filtre Kahve", "Espresso", "Latte", "Cappuccino", "Soğuk Kahve", "Salep", "Ayran", "Kola", "Gazoz", "Limonata", "Soda", "Maden Suyu", "Su", "Süt", "Çikolatalı Süt", "Milkshake", "Smoothie", "Portakal Suyu", "Elma Suyu", "Vişne Suyu", "Şalgam", "Boza", "Şerbet", "Buzlu Çay", "Yeşil Çay", "Ihlamur", "Nane Limon", "Adaçayı", "Kuşburnu Çayı", "Papatya Çayı", "Sıcak Çikolata", "Enerji İçeceği", "Meyve Suyu", "Zencefil Çayı", "Kefir", "Hindistan Cevizi Suyu", "Tonik", "Nescafe", "Frappe", "Macchiato", "Mocha", "Bitki Çayı", "Detoks Suyu", "Kakao", "Havuç Suyu", "Domates Suyu", "Nar Suyu", "Limon Suyu", "Çilekli Süt", "Matcha"]},
+          {"name": "Hayvanlar", "icon": "🐾", "words": ["Kedi", "Köpek", "At", "İnek", "Koyun", "Keçi", "Tavuk", "Horoz", "Ördek", "Kaz", "Hindi", "Eşek", "Tavşan", "Fare", "Hamster", "Papağan", "Kanarya", "Japon Balığı", "Aslan", "Kaplan", "Fil", "Zürafa", "Zebra", "Gergedan", "Su Aygırı", "Maymun", "Goril", "Şempanze", "Panda", "Koala", "Kanguru", "Ayı", "Kutup Ayısı", "Kurt", "Tilki", "Geyik", "Kartal", "Baykuş", "Penguen", "Flamingo", "Leylek", "Yarasa", "Timsah", "Yılan", "Kaplumbağa", "Kertenkele", "Kurbağa", "Köpekbalığı", "Yunus", "Balina", "Ahtapot", "Denizanası", "Yengeç", "Kelebek", "Arı", "Karınca", "Örümcek", "Akrep", "Deve", "Sincap", "Kirpi", "Fok", "Mors", "Çita", "Leopar", "Ceylan", "Sülün"]},
+          {"name": "Meslekler", "icon": "👷", "words": ["Doktor", "Hemşire", "Öğretmen", "Mühendis", "Avukat", "Hakim", "Polis", "İtfaiyeci", "Asker", "Pilot", "Hostes", "Şoför", "Kaptan", "Aşçı", "Garson", "Berber", "Kuaför", "Terzi", "Marangoz", "Elektrikçi", "Tesisatçı", "Boyacı", "Duvarcı", "Çiftçi", "Balıkçı", "Kasap", "Manav", "Fırıncı", "Bakkal", "Eczacı", "Diş Hekimi", "Veteriner", "Psikolog", "Mimar", "Gazeteci", "Fotoğrafçı", "Ressam", "Heykeltıraş", "Yazar", "Şair", "Müzisyen", "Oyuncu", "Yönetmen", "Sunucu", "Muhasebeci", "Bankacı", "Sekreter", "Güvenlik Görevlisi", "Postacı", "Tamirci", "Temizlik Görevlisi", "Bilim İnsanı", "Astronot", "Yazılımcı", "Dedektif", "Kuryeci", "Çoban", "Madenci"]},
+          {"name": "Ülkeler", "icon": "🌍", "words": ["Türkiye", "Almanya", "Fransa", "İtalya", "İspanya", "Portekiz", "İngiltere", "Hollanda", "Belçika", "İsviçre", "Avusturya", "Yunanistan", "Rusya", "Ukrayna", "Polonya", "İsveç", "Norveç", "Finlandiya", "Danimarka", "İzlanda", "ABD", "Kanada", "Meksika", "Brezilya", "Arjantin", "Şili", "Kolombiya", "Küba", "Mısır", "Fas", "Güney Afrika", "Nijerya", "Kenya", "Etiyopya", "Suudi Arabistan", "İran", "Irak", "Hindistan", "Pakistan", "Çin", "Japonya", "Güney Kore", "Tayland", "Vietnam", "Endonezya", "Malezya", "Avustralya", "Yeni Zelanda", "Azerbaycan", "Gürcistan", "Kazakistan", "Macaristan", "Romanya", "Bulgaristan", "Hırvatistan", "Çekya", "Filipinler", "Katar", "Birleşik Arap Emirlikleri"]},
+          {"name": "Türkiye şehirleri", "icon": "🏙️", "words": ["İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Adana", "Konya", "Gaziantep", "Şanlıurfa", "Mersin", "Diyarbakır", "Kayseri", "Eskişehir", "Samsun", "Trabzon", "Rize", "Ordu", "Giresun", "Sinop", "Kastamonu", "Zonguldak", "Bolu", "Sakarya", "Kocaeli", "Tekirdağ", "Edirne", "Kırklareli", "Çanakkale", "Balıkesir", "Manisa", "Aydın", "Muğla", "Denizli", "Isparta", "Burdur", "Afyonkarahisar", "Kütahya", "Uşak", "Nevşehir", "Kırşehir", "Yozgat", "Sivas", "Tokat", "Amasya", "Erzurum", "Kars", "Van", "Hatay", "Malatya", "Elazığ", "Mardin", "Bilecik", "Bartın", "Karabük", "Düzce", "Yalova"]},
+          {"name": "Spor dalları ve eşyaları", "icon": "⚽", "words": ["Futbol", "Basketbol", "Voleybol", "Hentbol", "Tenis", "Masa Tenisi", "Badminton", "Yüzme", "Atletizm", "Jimnastik", "Boks", "Güreş", "Judo", "Karate", "Tekvando", "Eskrim", "Okçuluk", "Halter", "Kayak", "Snowboard", "Buz Pateni", "Paten", "Kaykay", "Bisiklet Yarışı", "Dalış", "Sörf", "Kürek", "Yelken", "Binicilik", "Golf", "Bowling", "Bilardo", "Dart", "Beyzbol", "Ragbi", "Amerikan Futbolu", "Hokey", "Triatlon", "Maraton", "Yoga", "Pilates", "Tırmanış", "Paraşüt", "Dağcılık", "Futbol Topu", "Basketbol Potası", "Raket", "Forma", "Krampon", "Düdük", "Kale Ağı", "Yüzücü Gözlüğü", "Bone", "Kask", "Dambıl", "İp Atlama", "Koşu Bandı", "Yoga Matı", "Boks Eldiveni"]},
+          {"name": "Ev eşyaları", "icon": "🛋️", "words": ["Koltuk", "Kanepe", "Sandalye", "Masa", "Sehpa", "Yatak", "Yastık", "Yorgan", "Battaniye", "Çarşaf", "Dolap", "Gardrop", "Komodin", "Kitaplık", "Halı", "Perde", "Abajur", "Avize", "Ayna", "Tablo", "Vazo", "Duvar Saati", "Elektrik Süpürgesi", "Ütü", "Çamaşır Makinesi", "Klima", "Soba", "Kalorifer", "Vantilatör", "Uzaktan Kumanda", "Priz", "Uzatma Kablosu", "Ampul", "Çöp Kovası", "Paspas", "Faraş", "Kova", "Sabun", "Havlu", "Diş Fırçası", "Şampuan", "Tarak", "Çekmece", "Askı", "Çamaşır Sepeti", "Çamaşır İpi", "Mandal", "Duş Perdesi", "Banyo Halısı", "Lavabo", "Klozet", "Musluk", "Kapı Zili", "Kilim", "Minder", "Puf", "Şömine", "Çiçeklik"]},
+          {"name": "Mutfak aletleri", "icon": "🍳", "words": ["Tencere", "Tava", "Düdüklü Tencere", "Çaydanlık", "Cezve", "Su Isıtıcısı", "Süzgeç", "Rende", "Kevgir", "Kepçe", "Spatula", "Çatal", "Kaşık", "Bıçak", "Tabak", "Bardak", "Fincan", "Kupa", "Çay Bardağı", "Sürahi", "Tepsi", "Oklava", "Hamur Tahtası", "Kesme Tahtası", "Soyacak", "Açacak", "Konserve Açacağı", "Tirbuşon", "Termos", "Saklama Kabı", "Alüminyum Folyo", "Mikser", "Blender", "Mutfak Robotu", "Tost Makinesi", "Ekmek Kızartma Makinesi", "Kahve Makinesi", "Airfryer", "Mikrodalga Fırın", "Fırın", "Ocak", "Buzdolabı", "Derin Dondurucu", "Bulaşık Makinesi", "Mutfak Tartısı", "Ölçü Kabı", "Çırpıcı", "Güveç", "Tutacak", "Meyve Sıkacağı", "Kıyma Makinesi", "Pizza Kesici", "Dondurma Kaşığı", "Pipet", "Peçetelik", "Tuzluk"]},
+          {"name": "Giysiler ve aksesuarlar", "icon": "👕", "words": ["Tişört", "Gömlek", "Pantolon", "Kot Pantolon", "Şort", "Etek", "Elbise", "Ceket", "Mont", "Kaban", "Palto", "Yağmurluk", "Kazak", "Hırka", "Sweatshirt", "Eşofman", "Pijama", "Gecelik", "Bornoz", "Mayo", "Bikini", "İç Çamaşırı", "Çorap", "Ayakkabı", "Spor Ayakkabı", "Bot", "Çizme", "Terlik", "Sandalet", "Topuklu Ayakkabı", "Şapka", "Bere", "Kasket", "Atkı", "Eldiven", "Kravat", "Papyon", "Kemer", "Takım Elbise", "Smokin", "Gelinlik", "Önlük", "Tulum", "Yelek", "Gözlük", "Güneş Gözlüğü", "Kol Saati", "Kolye", "Yüzük", "Bilezik", "Küpe", "Broş", "Çanta", "Sırt Çantası", "Cüzdan", "Şemsiye", "Eşarp", "Fular", "Saç Bandı"]},
+          {"name": "Taşıtlar", "icon": "🚗", "words": ["Araba", "Otobüs", "Minibüs", "Dolmuş", "Taksi", "Kamyon", "Kamyonet", "TIR", "Motosiklet", "Bisiklet", "Scooter", "Elektrikli Scooter", "Tren", "Metro", "Tramvay", "Metrobüs", "Teleferik", "Füniküler", "Vapur", "Feribot", "Deniz Otobüsü", "Gemi", "Yat", "Sandal", "Tekne", "Kano", "Denizaltı", "Uçak", "Helikopter", "Sıcak Hava Balonu", "Uzay Mekiği", "Roket", "Ambulans", "İtfaiye Aracı", "Polis Arabası", "Traktör", "Ekskavatör", "Vinç", "Forklift", "Buldozer", "Çöp Kamyonu", "Karavan", "Cip", "Spor Araba", "Yarış Arabası", "Limuzin", "Fayton", "At Arabası", "Tuk Tuk", "Kızak", "Jet Ski", "Hızlı Tren", "Kar Motosikleti", "Golf Arabası", "Zeplin", "Paten Taksi"]},
+          {"name": "Müzik aletleri", "icon": "🎸", "words": ["Gitar", "Elektro Gitar", "Bas Gitar", "Piyano", "Org", "Akordeon", "Keman", "Viyolonsel", "Viyola", "Kontrbas", "Arp", "Flüt", "Klarnet", "Obua", "Fagot", "Saksafon", "Trompet", "Trombon", "Tuba", "Korno", "Davul", "Trampet", "Zil", "Timpani", "Ksilofon", "Marakas", "Tef", "Darbuka", "Bendir", "Zurna", "Kaval", "Ney", "Bağlama", "Cura", "Ud", "Kanun", "Santur", "Tambur", "Kemençe", "Mızıka", "Ukulele", "Mandolin", "Banjo", "Harmonika", "Gong", "Sentezleyici", "Melodika", "Blok Flüt", "Cajon", "Bongo", "Kastanyet", "Mey", "Üçgen", "Çan", "Rebap"]},
+          {"name": "Film, dizi ve karakterler", "icon": "🎬", "words": ["Komedi", "Korku", "Aksiyon", "Macera", "Bilim Kurgu", "Fantastik", "Dram", "Romantik Komedi", "Gerilim", "Western", "Belgesel", "Animasyon", "Müzikal", "Polisiye", "Savaş Filmi", "Zombi Filmi", "Mafya Filmi", "Gizem", "Tarihi Dizi", "Yerli Dizi", "Anime", "Yarışma Programı", "Çizgi Film", "Sessiz Film", "Batman", "Superman", "Örümcek Adam", "Demir Adam", "Kaptan Amerika", "Hulk", "Thor", "Joker", "Harry Potter", "Voldemort", "Gandalf", "Frodo", "Darth Vader", "Yoda", "Jack Sparrow", "James Bond", "Rambo", "Terminatör", "Indiana Jones", "Shrek", "Mickey Mouse", "Pamuk Prenses", "Külkedisi", "Kırmızı Başlıklı Kız", "Pinokyo", "Peter Pan", "Aladdin", "Aslan Kral", "Elsa", "Nemo", "Woody", "Buzz Lightyear", "Tom ve Jerry", "Pembe Panter", "Sünger Bob", "Bugs Bunny", "Garfield", "Keloğlan", "Nasreddin Hoca", "Karagöz", "Hacivat", "Pikachu", "Heidi", "Rocky"]},
+          {"name": "Doğa ve coğrafya", "icon": "🌋", "words": ["Dağ", "Tepe", "Vadi", "Ova", "Plato", "Yayla", "Orman", "Çöl", "Mağara", "Şelale", "Nehir", "Dere", "Göl", "Deniz", "Okyanus", "Körfez", "Boğaz", "Yarımada", "Ada", "Kıyı", "Kumsal", "Uçurum", "Kanyon", "Volkan", "Gayzer", "Buzul", "Kutup", "Ekvator", "Çayır", "Bataklık", "Kar", "Yağmur", "Fırtına", "Şimşek", "Gökkuşağı", "Sis", "Dolu", "Çığ", "Deprem", "Sel", "Kasırga", "Güneş", "Ay", "Yıldız", "Gezegen", "Samanyolu", "Meteor", "Kuyruklu Yıldız", "Ay Tutulması", "Gün Doğumu", "Gün Batımı", "Rüzgar", "Bulut", "Pınar", "Mercan Resifi", "Ağaç", "Çiçek", "Yaprak", "Kaya", "Kum", "Çakıl", "Kuzey Işıkları"]},
+          {"name": "Okul ve ofis", "icon": "📚", "words": ["Kalem", "Kurşun Kalem", "Silgi", "Kalemtıraş", "Cetvel", "Pergel", "Gönye", "Açıölçer", "Defter", "Kitap", "Okul Çantası", "Kalemlik", "Tebeşir", "Yazı Tahtası", "Akıllı Tahta", "Sıra", "Karne", "Ödev", "Sınav", "Ders Zili", "Teneffüs", "Kantin", "Müdür", "Sınıf Başkanı", "Harita", "Küre", "Mikroskop", "Hesap Makinesi", "Boya Kalemi", "Pastel Boya", "Suluboya", "Fırça", "Yapıştırıcı", "Makas", "Zımba", "Delgeç", "Ataç", "Dosya", "Klasör", "Not Kağıdı", "Not Defteri", "Ajanda", "Takvim", "Bant", "Damga", "Evrak", "Fotokopi", "Toplantı", "Sunum", "Proje", "Mesai", "Kartvizit", "Kağıt", "Karton", "Kitap Ayracı", "Sözlük", "Atlas", "Ansiklopedi", "Mezuniyet", "Üniversite"]},
+          {"name": "Teknoloji ve elektronik", "icon": "💻", "words": ["Akıllı Telefon", "Tablet", "Dizüstü Bilgisayar", "Masaüstü Bilgisayar", "Klavye", "Bilgisayar Faresi", "Monitör", "Yazıcı", "Tarayıcı", "Hoparlör", "Kulaklık", "Mikrofon", "Webcam", "Modem", "Router", "Şarj Aleti", "Powerbank", "USB Bellek", "Harici Disk", "Hafıza Kartı", "Akıllı Saat", "Televizyon", "Projektör", "Oyun Konsolu", "Oyun Kolu", "Drone", "Kamera", "Fotoğraf Makinesi", "Aksiyon Kamerası", "VR Gözlüğü", "E-Kitap Okuyucu", "Navigasyon", "Radyo", "Bluetooth Hoparlör", "Robot Süpürge", "Yapay Zeka", "Robot", "3D Yazıcı", "Güneş Paneli", "Pil", "Telefon Kılıfı", "Bluetooth", "Wi-Fi", "İnternet", "Uygulama", "Yazılım", "Şifre", "E-posta", "Sosyal Medya", "Video Konferans", "Bulut Depolama", "QR Kod", "Güvenlik Kamerası", "Akıllı Kapı Zili", "Şarj Kablosu"]},
+          {"name": "Oyunlar ve hobiler", "icon": "🎲", "words": ["Satranç", "Tavla", "Dama", "Okey", "Monopoly", "Scrabble", "Bulmaca", "Sudoku", "Puzzle", "Lego", "İskambil", "Poker", "Batak", "Pişti", "Tombala", "Uno", "Domino", "Mangala", "Mahjong", "Kutu Oyunu", "Saklambaç", "Körebe", "Ebe", "Yakan Top", "Misket", "Uçurtma", "Topaç", "Halat Çekme", "Dokuztaş", "Video Oyunu", "Minecraft", "Pac-Man", "Tetris", "Mario", "Pokemon", "Fotoğrafçılık", "Resim Yapmak", "Örgü", "Nakış", "Dikiş", "Bahçecilik", "Balık Tutma", "Kamp", "Yürüyüş", "Kitap Okumak", "Koleksiyon", "Pul Koleksiyonu", "Origami", "Seramik", "Kuş Gözlemi", "Yemek Yapmak", "Dans", "Tiyatro", "Karaoke", "Escape Room", "Bilmece", "Taboo", "Pantomim", "Rubik Küpü"]},
+          {"name": "Tatil ve seyahat", "icon": "✈️", "words": ["Bavul", "Valiz", "Pasaport", "Vize", "Bilet", "Biniş Kartı", "Otel", "Pansiyon", "Tatil Köyü", "Hostel", "Çadır", "Uyku Tulumu", "Kamp Ateşi", "Plaj", "Şezlong", "Plaj Şemsiyesi", "Deniz Havlusu", "Güneş Kremi", "Şnorkel", "Deniz Gözlüğü", "Can Simidi", "Şişme Bot", "Havuz", "Bungalov", "Seyahat Rehberi", "Tur Rehberi", "Hediyelik Eşya", "Pasaport Kontrolü", "Gümrük", "Transfer", "Rezervasyon", "Her Şey Dahil", "Oda Servisi", "Minibar", "Resepsiyon", "Kahvaltı Büfesi", "Tur", "Safari", "Balayı", "Hafta Sonu Kaçamağı", "Seyahat Sigortası", "Döviz", "Dürbün", "Pusula", "Kamp Sandalyesi", "Piknik", "Piknik Sepeti", "Yürüyüş Botu", "Trekking", "Rafting", "Yamaç Paraşütü", "Balon Turu", "Gondol", "Tren Yolculuğu", "Konaklama", "Valiz Etiketi"]},
+          {"name": "Sağlık ve hastane", "icon": "🏥", "words": ["Ateş", "Öksürük", "Grip", "Nezle", "Baş Ağrısı", "Mide Bulantısı", "Alerji", "Tansiyon", "Nabız", "Ameliyat", "Röntgen", "Tomografi", "Ultrason", "Kan Tahlili", "İğne", "Aşı", "Serum", "Reçete", "Hap", "Şurup", "Merhem", "Sargı", "Alçı", "Koltuk Değneği", "Tekerlekli Sandalye", "Steteskop", "Termometre", "Tansiyon Aleti", "Cerrahi Maske", "Beyaz Önlük", "Acil Servis", "Poliklinik", "Yoğun Bakım", "Randevu", "Muayene", "Check-up", "Diş Çekimi", "Diş Dolgusu", "Diş Teli", "Lens", "İşitme Cihazı", "Vitamin", "Antibiyotik", "Ağrı Kesici", "Pansuman", "Yara Bandı", "Nöbet", "Doğum", "Kuvöz", "Fizik Tedavi", "Masaj", "Diyet", "Sağlık Raporu", "Kan Verme", "İlk Yardım", "Sedye", "Hasta Yatağı", "Hasta Ziyareti", "Geçmiş Olsun"]},
+          {"name": "Bayramlar ve kutlamalar", "icon": "🎉", "words": ["Ramazan Bayramı", "Kurban Bayramı", "Yılbaşı", "Doğum Günü", "Düğün", "Nişan", "Kına Gecesi", "Bekarlığa Veda", "Sünnet Düğünü", "Mezuniyet Töreni", "Baby Shower", "Cumhuriyet Bayramı", "23 Nisan", "19 Mayıs", "Zafer Bayramı", "Anneler Günü", "Babalar Günü", "Sevgililer Günü", "Öğretmenler Günü", "Kadınlar Günü", "Cadılar Bayramı", "Noel", "Paskalya", "Hıdırellez", "Nevruz", "Kandil", "Mevlit", "İftar", "Sahur", "Teravih", "Bayram Harçlığı", "Bayram Namazı", "Bayram Şekeri", "El Öpmek", "Kurban Kesmek", "Hediye", "Mum Üfleme", "Balon", "Konfeti", "Havai Fişek", "Ağaç Süsleme", "Noel Baba", "Çam Ağacı", "Kartpostal", "Tebrik Kartı", "Çiçek Buketi", "Gelin Arabası", "Nikah", "Alyans", "Çeyiz", "Dünür", "Mezuniyet Balosu", "Karnaval", "Festival", "Ziyafet", "Misafir"]},
+          {"name": "Tatlılar ve atıştırmalıklar", "icon": "🍰", "words": ["Baklava", "Künefe", "Sütlaç", "Kazandibi", "Tavuk Göğsü", "Aşure", "Revani", "Şekerpare", "Tulumba", "Lokum", "Helva", "Kadayıf", "Profiterol", "Tiramisu", "Cheesecake", "San Sebastian", "Brownie", "Kurabiye", "Kek", "Pasta", "Dondurma", "Magnolia", "Waffle", "Krep", "Pankek", "Donut", "Çikolata", "Gofret", "Bisküvi", "Cips", "Patlamış Mısır", "Çekirdek", "Leblebi", "Kuruyemiş", "Fıstık", "Fındık", "Badem", "Ceviz", "Kaju", "Kuru Üzüm", "Kuru Kayısı", "Kuru İncir", "Pekmez", "Tahin Helvası", "Şeker", "Sakız", "Jelibon", "Lolipop", "Pamuk Şeker", "Kraker", "Muhallebi", "Ekmek Kadayıfı", "İrmik Helvası", "Lokma", "Güllaç", "Cevizli Sucuk", "Pestil", "Granola Bar", "Marshmallow", "Mısır Gevreği", "Fıstık Ezmesi"]},
+          {"name": "Mekanlar", "icon": "🏢", "words": ["Hastane", "Okul", "Sinema", "Market", "Alışveriş Merkezi", "Park", "Bahçe", "Havalimanı", "Otogar", "Tren İstasyonu", "Liman", "Stadyum", "Spor Salonu", "Yüzme Havuzu", "Kütüphane", "Müze", "Opera", "Konser Salonu", "Cami", "Kilise", "Sinagog", "Türbe", "Karakol", "Mahkeme", "Belediye", "Postane", "Banka", "Eczane", "Berber Dükkanı", "Kuaför Salonu", "Restoran", "Lokanta", "Kafe", "Pastane", "Ekmek Fırını", "Kasap Dükkanı", "Pazar Yeri", "Çarşı", "Kapalıçarşı", "Bit Pazarı", "Lunapark", "Hayvanat Bahçesi", "Akvaryum", "Planetaryum", "Yurt", "Kreş", "Anaokulu", "Dershane", "Otopark", "Benzinlik", "Tamirhane", "Çamaşırhane", "Kuru Temizleme", "Hamam", "Sauna", "Düğün Salonu", "Fabrika", "Şantiye", "Tersane", "Çiftlik", "Köy", "Kale", "Saray", "Çatı Katı", "Bodrum", "Balkon", "Asansör"]},
+          {"name": "Meyve ve sebzeler", "icon": "🍎", "words": ["Elma", "Armut", "Muz", "Portakal", "Mandalina", "Limon", "Greyfurt", "Üzüm", "Çilek", "Kiraz", "Vişne", "Kayısı", "Şeftali", "Erik", "Karpuz", "Kavun", "Nar", "İncir", "Hurma", "Ananas", "Mango", "Avokado", "Kivi", "Hindistan Cevizi", "Böğürtlen", "Ahududu", "Yaban Mersini", "Dut", "Ayva", "Muşmula", "Papaya", "Domates", "Salatalık", "Biber", "Patlıcan", "Kabak", "Havuç", "Patates", "Soğan", "Sarımsak", "Marul", "Ispanak", "Pırasa", "Karnabahar", "Brokoli", "Lahana", "Turp", "Kereviz", "Enginar", "Bamya", "Tatlı Mısır", "Bezelye", "Taze Fasulye", "Pancar", "Mantar", "Roka", "Maydanoz", "Nane", "Zencefil"]}
+          ]}
+          EOF
+      - name: Proje yapısını kontrol et
+        run: |
+          set -euo pipefail
+          find . -type f -not -path './.git/*' | sort
+          python3 - <<'EOF'
+          import json
+          d = json.load(open('app/src/main/assets/words.json', encoding='utf-8'))
+          total = sum(len(c['words']) for c in d['categories'])
+          print('Kategori sayısı:', len(d['categories']), '| toplam kelime:', total)
+          assert len(d['categories']) >= 20 and total >= 1000
+          EOF
+      - name: Android SDK lisanslarını kabul et ve paketleri hazırla
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          echo "SDK dizini: $SDK_DIR"
+          if [ -n "$SDK_DIR" ]; then
+            echo "sdk.dir=$SDK_DIR" > local.properties
+            SDKM="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+            if [ -x "$SDKM" ]; then
+              yes | "$SDKM" --licenses > /dev/null || true
+              "$SDKM" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+            fi
+          fi
+      - name: Gradle 8.7 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Debug APK derle
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: APK bilgisi
+        run: ls -lh app/build/outputs/apk/debug/
+      - name: APK'yı Artifacts'a yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: kostebek-kim-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
